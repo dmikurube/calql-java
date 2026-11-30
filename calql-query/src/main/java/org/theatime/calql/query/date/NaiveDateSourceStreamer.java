@@ -50,7 +50,8 @@ public final class NaiveDateSourceStreamer implements SourceStreamer<LocalDate> 
     public Stream<LocalDate> sourceStreamFrom(
             final Conjunction<LocalDate> conjunction,
             final Order order) {
-        Objects.requireNonNull(conjunction, "conjunction is null.");
+        Objects.requireNonNull(conjunction, "conjunction");
+        Objects.requireNonNull(order, "order");
 
         final Range<LocalDate> range = conjunction.range();
         if (range.isEmpty()) {
@@ -103,6 +104,9 @@ public final class NaiveDateSourceStreamer implements SourceStreamer<LocalDate> 
     public boolean isApplicableTo(
             final Conjunction<LocalDate> conjunction,
             final Order order) {
+        Objects.requireNonNull(conjunction, "conjunction");
+        Objects.requireNonNull(order, "order");
+
         return true;
     }
 

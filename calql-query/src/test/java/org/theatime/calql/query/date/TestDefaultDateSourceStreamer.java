@@ -17,6 +17,7 @@
 package org.theatime.calql.query.date;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -115,6 +116,16 @@ public class TestDefaultDateSourceStreamer {
         final ArrayList<LocalDate> expected = new ArrayList<>();
         expected.add(LocalDate.of(1972, 2, 29));
         assertEquals(expected, stream.collect(Collectors.toList()));
+    }
+
+    @Test
+    public void testNull() {
+        final DefaultDateSourceStreamer streamer = DefaultDateSourceStreamer.of();
+        final Conjunction<LocalDate> conjunction = Conjunction.of(EitherYear.of(1970));
+        assertThrows(NullPointerException.class, () -> streamer.sourceStreamFrom(null, Order.FROM_EARLIEST_TO_LATEST));
+        assertThrows(NullPointerException.class, () -> streamer.sourceStreamFrom(conjunction, null));
+        assertThrows(NullPointerException.class, () -> streamer.isApplicableTo(null, Order.FROM_EARLIEST_TO_LATEST));
+        assertThrows(NullPointerException.class, () -> streamer.isApplicableTo(conjunction, null));
     }
 
     private static void assertDateStream(final List<LocalDate> expected, final Stream<LocalDate> actual) {

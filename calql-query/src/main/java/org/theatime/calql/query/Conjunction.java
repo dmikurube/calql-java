@@ -133,6 +133,7 @@ public final class Conjunction<T extends Comparable<? super T>> extends Abstract
      * @param sourceStreamer  the streamer of the candidates of the values, not null
      * @param order  the order of the values to stream, not null
      * @return the values that satisfy this conjunction, in {@code order}
+     * @throws IllegalArgumentException  if {@code sourceStreamer} rejects this conjunction and {@code order}
      */
     public Stream<T> streamBy(
             final SourceStreamer<T> sourceStreamer,

@@ -112,6 +112,32 @@ public class TestNaiveDateSourceStreamer {
         assertFalse(conjunction.streamBy(streamer, Order.FROM_LATEST_TO_EARLIEST).spliterator().hasCharacteristics(Spliterator.SORTED));
     }
 
+    @Test
+    public void testUnboundedAtTheEndToStartFrom() {
+        // It is applicable, but there is no date to start from.
+        final NaiveDateSourceStreamer streamer = NaiveDateSourceStreamer.of();
+        for (final Order order : List.of(Order.FROM_EARLIEST_TO_LATEST, Order.FROM_LATEST_TO_EARLIEST)) {
+            assertTrue(streamer.isApplicableTo(Conjunction.of(EitherMonth.of(2)), order));
+            assertThrows(IllegalArgumentException.class, () -> streamer.sourceStreamFrom(Conjunction.of(EitherMonth.of(2)), order));
+        }
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> streamer.sourceStreamFrom(Conjunction.of(BeforeYear.of(2024)), Order.FROM_EARLIEST_TO_LATEST));
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> streamer.sourceStreamFrom(Conjunction.of(AfterYear.of(2024)), Order.FROM_LATEST_TO_EARLIEST));
+    }
+
+    @Test
+    public void testNull() {
+        final NaiveDateSourceStreamer streamer = NaiveDateSourceStreamer.of();
+        final Conjunction<LocalDate> conjunction = Conjunction.of(EitherYear.of(2024));
+        assertThrows(NullPointerException.class, () -> streamer.sourceStreamFrom(null, Order.FROM_EARLIEST_TO_LATEST));
+        assertThrows(NullPointerException.class, () -> streamer.sourceStreamFrom(conjunction, null));
+        assertThrows(NullPointerException.class, () -> streamer.isApplicableTo(null, Order.FROM_EARLIEST_TO_LATEST));
+        assertThrows(NullPointerException.class, () -> streamer.isApplicableTo(conjunction, null));
+    }
+
     private static List<LocalDate> datesOf(final Conjunction<LocalDate> conjunction, final Order order) {
         return NaiveDateSourceStreamer.of().sourceStreamFrom(conjunction, order).collect(Collectors.toList());
     }

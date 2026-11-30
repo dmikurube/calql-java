@@ -45,11 +45,8 @@ public final class ExactDateSourceStreamer implements SourceStreamer<LocalDate> 
     public Stream<LocalDate> sourceStreamFrom(
             final Conjunction<LocalDate> conjunction,
             final Order order) {
-        Objects.requireNonNull(conjunction, "conjunction is null.");
-
-        if (conjunction.range().isEmpty()) {
-            return Stream.<LocalDate>empty();
-        }
+        Objects.requireNonNull(conjunction, "conjunction");
+        Objects.requireNonNull(order, "order");
 
         // |dates| is null until the first EitherDate is found.
         // It must be distinguished from an empty set, which means that the intersection has become empty.
@@ -67,6 +64,9 @@ public final class ExactDateSourceStreamer implements SourceStreamer<LocalDate> 
         }
 
         if (dates == null) {
+            throw new IllegalArgumentException("conjunction has no EitherDate: " + conjunction);
+        }
+        if (conjunction.range().isEmpty()) {
             return Stream.<LocalDate>empty();
         }
         if (order == Order.FROM_EARLIEST_TO_LATEST) {
@@ -80,6 +80,9 @@ public final class ExactDateSourceStreamer implements SourceStreamer<LocalDate> 
 
     @Override
     public boolean isApplicableTo(final Conjunction<LocalDate> conjunction, final Order order) {
+        Objects.requireNonNull(conjunction, "conjunction");
+        Objects.requireNonNull(order, "order");
+
         for (final Atom<LocalDate> atom : conjunction) {
             if (atom instanceof EitherDate) {
                 return true;

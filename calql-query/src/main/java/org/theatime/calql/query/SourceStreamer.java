@@ -33,11 +33,15 @@ public interface SourceStreamer<T extends Comparable<? super T>> {
      * Streams the candidates of the values that may satisfy {@code conjunction}, in {@code order}.
      *
      * <p>The stream may contain values that do not satisfy {@code conjunction}, but it must contain all the values
-     * that satisfy {@code conjunction}, if {@link #isApplicableTo(Conjunction, Order)} returns true for them.
+     * that satisfy {@code conjunction}.
      *
      * @param conjunction  the conjunction to stream the candidates for, not null
      * @param order  the order of the values to stream, not null
      * @return the candidates of the values that may satisfy {@code conjunction}, in {@code order}
+     * @throws IllegalArgumentException  if {@link #isApplicableTo(Conjunction, Order)} returns false for
+     *   {@code conjunction} and {@code order}, or if this streamer needs a value to start from,
+     *   but the range of {@code conjunction} is unbounded at the end to start from
+     * @throws NullPointerException  if {@code conjunction} or {@code order} is null
      */
     Stream<T> sourceStreamFrom(Conjunction<T> conjunction, Order order);
 
@@ -46,6 +50,11 @@ public interface SourceStreamer<T extends Comparable<? super T>> {
      * without missing any values that satisfy {@code conjunction}.
      *
      * <p>It returns false by default.
+     *
+     * <p>It does not take the range of {@code conjunction} into account. For example,
+     * {@link org.theatime.calql.query.date.NaiveDateSourceStreamer} is always applicable,
+     * but its {@link #sourceStreamFrom(Conjunction, Order)} throws {@link IllegalArgumentException}
+     * if the range of {@code conjunction} is unbounded at the end to start from.
      *
      * @param conjunction  the conjunction to stream the candidates for, not null
      * @param order  the order of the values to stream, not null

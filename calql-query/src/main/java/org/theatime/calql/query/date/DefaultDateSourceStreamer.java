@@ -46,7 +46,8 @@ public final class DefaultDateSourceStreamer implements SourceStreamer<LocalDate
     public Stream<LocalDate> sourceStreamFrom(
             final Conjunction<LocalDate> conjunction,
             final Order order) {
-        Objects.requireNonNull(conjunction, "conjunction is null.");
+        Objects.requireNonNull(conjunction, "conjunction");
+        Objects.requireNonNull(order, "order");
 
         if (conjunction.range().isEmpty()) {
             return Stream.<LocalDate>empty();
@@ -64,6 +65,9 @@ public final class DefaultDateSourceStreamer implements SourceStreamer<LocalDate
     public boolean isApplicableTo(
             final Conjunction<LocalDate> conjunction,
             final Order order) {
+        Objects.requireNonNull(conjunction, "conjunction");
+        Objects.requireNonNull(order, "order");
+
         return true;
     }
 
