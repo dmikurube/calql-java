@@ -17,11 +17,14 @@
 package org.theatime.calql.query.date;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.DateTimeException;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Spliterator;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 import org.theatime.calql.query.Conjunction;
@@ -87,6 +90,26 @@ public class TestNaiveDateSourceStreamer {
                 .collect(Collectors.toList());
         assertEquals(LocalDate.MIN, dates.get(dates.size() - 1));
         assertThrows(DateTimeException.class, () -> datesOf(conjunction, Order.FROM_LATEST_TO_EARLIEST));
+    }
+
+    @Test
+    public void testSorted() {
+        final Conjunction<LocalDate> conjunction = Conjunction.of(EitherDate.of(LocalDate.of(2024, 2, 28), LocalDate.of(2024, 3, 1)));
+        final List<LocalDate> expected = List.of(LocalDate.of(2024, 2, 28), LocalDate.of(2024, 2, 29), LocalDate.of(2024, 3, 1));
+        assertEquals(
+                expected,
+                NaiveDateSourceStreamer.of().sourceStreamFrom(conjunction, Order.FROM_EARLIEST_TO_LATEST).sorted().collect(Collectors.toList()));
+        assertEquals(
+                expected,
+                NaiveDateSourceStreamer.of().sourceStreamFrom(conjunction, Order.FROM_LATEST_TO_EARLIEST).sorted().collect(Collectors.toList()));
+    }
+
+    @Test
+    public void testSortedCharacteristic() {
+        final Conjunction<LocalDate> conjunction = Conjunction.of(EitherYear.of(2024));
+        final NaiveDateSourceStreamer streamer = NaiveDateSourceStreamer.of();
+        assertTrue(conjunction.streamBy(streamer, Order.FROM_EARLIEST_TO_LATEST).spliterator().hasCharacteristics(Spliterator.SORTED));
+        assertFalse(conjunction.streamBy(streamer, Order.FROM_LATEST_TO_EARLIEST).spliterator().hasCharacteristics(Spliterator.SORTED));
     }
 
     private static List<LocalDate> datesOf(final Conjunction<LocalDate> conjunction, final Order order) {

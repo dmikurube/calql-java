@@ -60,13 +60,31 @@ public final class NaiveDateSourceStreamer implements SourceStreamer<LocalDate> 
         final Optional<LocalDate> lower = range.lower();
         final Optional<LocalDate> upper = range.upper();
 
+        // Spliterator.SORTED is set only in the "natural" order from the earliest to the latest.
+        // Spliterator.SORTED is NOT set in the order from the latest to the earliest.
+        //
+        // Background:
+        // java.util.stream.Stream makes use of SORTED only in the "natural" order, from the earliest to the latest in this case.
+        //
+        // From the earliest to the latest, SORTED lets Stream#sorted() pass the dates through without buffering them,
+        // so that Stream#sorted() works with Stream#limit() even if the range is unbounded at the upper end.
+        // SORTED is kept through Stream#filter(), which Conjunction#streamBy() calls.
+        //
+        // From the latest to the earliest, SORTED could be set with Spliterator#getComparator() for the reverse order,
+        // but Stream does not make use of such SORTED. Even Stream#sorted(Comparator) with the same Comparator
+        // sorts the dates again. It is not worth having a dedicated Spliterator only to set SORTED.
+        //
+        // Note that SORTED without a Comparator, as in Spliterators.spliteratorUnknownSize(), means the "natural" order.
+        // If SORTED were set that way for the dates in the order from the latest to the earliest,
+        // Stream would assume that the dates are already sorted from the earliest to the latest.
+        // Stream#sorted() would then do nothing, and silently leave the dates in the order from the latest to the earliest.
         if (order == Order.FROM_EARLIEST_TO_LATEST) {
             if (!lower.isPresent()) {
                 throw new IllegalArgumentException("the range of conjunction is unbounded at the lower end: " + range);
             }
             return StreamSupport.stream(Spliterators.spliteratorUnknownSize(
                          new NaiveDateIterator(conjunction, lower.get(), upper, order),
-                         Spliterator.ORDERED | Spliterator.DISTINCT | Spliterator.SORTED | Spliterator.NONNULL | Spliterator.IMMUTABLE),
+                         Spliterator.ORDERED | Spliterator.DISTINCT | Spliterator.NONNULL | Spliterator.IMMUTABLE | Spliterator.SORTED),
                      false);
         } else if (order == Order.FROM_LATEST_TO_EARLIEST) {
             if (!upper.isPresent()) {
@@ -74,7 +92,7 @@ public final class NaiveDateSourceStreamer implements SourceStreamer<LocalDate> 
             }
             return StreamSupport.stream(Spliterators.spliteratorUnknownSize(
                          new NaiveDateIterator(conjunction, upper.get(), lower, order),
-                         Spliterator.ORDERED | Spliterator.DISTINCT | Spliterator.SORTED | Spliterator.NONNULL | Spliterator.IMMUTABLE),
+                         Spliterator.ORDERED | Spliterator.DISTINCT | Spliterator.NONNULL | Spliterator.IMMUTABLE),
                      false);
         } else {
             throw new IllegalArgumentException("invalid date order: " + order);
