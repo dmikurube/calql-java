@@ -99,25 +99,20 @@ public final class NaiveDateSourceStreamer implements SourceStreamer<LocalDate> 
             this.to = to;
             this.order = order;
 
-            this.cursor = from;
+            this.last = null;
         }
 
         @Override
         public boolean hasNext() {
-            if (!this.to.isPresent()) {
+            // The first date always exists, as this iterator is not created for an empty range.
+            if (this.last == null || !this.to.isPresent()) {
                 return true;
             }
 
-            if (order == Order.FROM_EARLIEST_TO_LATEST) {
-                if (this.cursor.isAfter(this.to.get())) {
-                    return false;
-                }
-                return true;
-            } else if (order == Order.FROM_LATEST_TO_EARLIEST) {
-                if (this.cursor.isBefore(this.to.get())) {
-                    return false;
-                }
-                return true;
+            if (this.order == Order.FROM_EARLIEST_TO_LATEST) {
+                return this.last.isBefore(this.to.get());
+            } else if (this.order == Order.FROM_LATEST_TO_EARLIEST) {
+                return this.last.isAfter(this.to.get());
             } else {
                 throw new IllegalArgumentException("invalid date order: " + this.order);
             }
@@ -125,23 +120,23 @@ public final class NaiveDateSourceStreamer implements SourceStreamer<LocalDate> 
 
         @Override
         public LocalDate next() {
-            final LocalDate beforeNext = this.cursor;
+            if (!this.hasNext()) {
+                throw new NoSuchElementException();
+            }
 
-            if (order == Order.FROM_EARLIEST_TO_LATEST) {
-                if (this.to.isPresent() && this.cursor.isAfter(this.to.get())) {
-                    throw new NoSuchElementException();
-                }
-                this.cursor = this.cursor.plusDays(1);
-            } else if (order == Order.FROM_LATEST_TO_EARLIEST) {
-                if (this.to.isPresent() && this.cursor.isBefore(this.to.get())) {
-                    throw new NoSuchElementException();
-                }
-                this.cursor = this.cursor.minusDays(1);
+            // The next date is calculated only when it is requested, not in advance when the last date is returned,
+            // so that LocalDate.MAX and LocalDate.MIN are returned without going beyond them.
+            if (this.last == null) {
+                this.last = this.from;
+            } else if (this.order == Order.FROM_EARLIEST_TO_LATEST) {
+                this.last = this.last.plusDays(1);
+            } else if (this.order == Order.FROM_LATEST_TO_EARLIEST) {
+                this.last = this.last.minusDays(1);
             } else {
                 throw new IllegalArgumentException("invalid date order: " + this.order);
             }
 
-            return beforeNext;
+            return this.last;
         }
 
         private final Conjunction<LocalDate> conjunction;
@@ -151,6 +146,7 @@ public final class NaiveDateSourceStreamer implements SourceStreamer<LocalDate> 
 
         private final Order order;
 
-        private LocalDate cursor;
+        // The date returned last, or null until the first date is returned.
+        private LocalDate last;
     }
 }
