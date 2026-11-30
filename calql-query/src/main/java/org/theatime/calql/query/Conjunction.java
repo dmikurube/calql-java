@@ -127,20 +127,22 @@ public final class Conjunction<T extends Comparable<? super T>> extends Abstract
     /**
      * Streams the values that satisfy this conjunction, in {@code order}.
      *
-     * <p>It streams the candidates of the values from {@code sourceStreamer}, and filters them by this conjunction.
+     * <p>It streams the candidates of the values in {@link #range()} from {@code sourceStreamer},
+     * and filters them by this conjunction.
      * The result is correct as long as {@code sourceStreamer} does not miss any values that satisfy this conjunction.
      *
      * @param sourceStreamer  the streamer of the candidates of the values, not null
      * @param order  the order of the values to stream, not null
      * @return the values that satisfy this conjunction, in {@code order}
-     * @throws IllegalArgumentException  if {@code sourceStreamer} rejects this conjunction and {@code order}
+     * @throws IllegalArgumentException  if {@code sourceStreamer} rejects this conjunction, {@link #range()},
+     *   or {@code order}
      */
     public Stream<T> streamBy(
             final SourceStreamer<T> sourceStreamer,
             final Order order) {
         // Generate the efficient "source" stream based on Conjunction (this, itself) -- sourceStreamFrom(this)
         // Finalize the "source" stream with filtering by Conjunction (this, itself) -- filter(this)
-        return sourceStreamer.sourceStreamFrom(this, order).filter(this);
+        return sourceStreamer.sourceStreamFrom(this, order, this.range).filter(this);
     }
 
     /**

@@ -32,13 +32,16 @@ import org.theatime.calql.query.SourceStreamer;
 
 /**
  * Generates a naive stream of all dates.
+ *
+ * <p>If the range is unbounded in the direction of the order, the stream continues to {@link LocalDate#MAX} or
+ * {@link LocalDate#MIN}, and fails with {@link java.time.DateTimeException} when going beyond that date.
  */
 public final class NaiveDateSourceStreamer implements SourceStreamer<LocalDate> {
     private NaiveDateSourceStreamer() {
     }
 
     /**
-     * Returns a new streamer, which streams all the dates in the range of a conjunction, one by one.
+     * Returns a new streamer, which streams all the dates in the given range, one by one.
      *
      * @return a new streamer
      */
@@ -49,11 +52,12 @@ public final class NaiveDateSourceStreamer implements SourceStreamer<LocalDate> 
     @Override
     public Stream<LocalDate> sourceStreamFrom(
             final Conjunction<LocalDate> conjunction,
-            final Order order) {
+            final Order order,
+            final Range<LocalDate> range) {
         Objects.requireNonNull(conjunction, "conjunction");
         Objects.requireNonNull(order, "order");
+        Objects.requireNonNull(range, "range");
 
-        final Range<LocalDate> range = conjunction.range();
         if (range.isEmpty()) {
             return Stream.<LocalDate>empty();
         }
@@ -81,18 +85,18 @@ public final class NaiveDateSourceStreamer implements SourceStreamer<LocalDate> 
         // Stream#sorted() would then do nothing, and silently leave the dates in the order from the latest to the earliest.
         if (order == Order.FROM_EARLIEST_TO_LATEST) {
             if (!lower.isPresent()) {
-                throw new IllegalArgumentException("the range of conjunction is unbounded at the lower end: " + range);
+                throw new IllegalArgumentException("range is unbounded at the lower end: " + range);
             }
             return StreamSupport.stream(Spliterators.spliteratorUnknownSize(
-                         new NaiveDateIterator(conjunction, lower.get(), upper, order),
+                         new NaiveDateIterator(lower.get(), upper, order),
                          Spliterator.ORDERED | Spliterator.DISTINCT | Spliterator.NONNULL | Spliterator.IMMUTABLE | Spliterator.SORTED),
                      false);
         } else if (order == Order.FROM_LATEST_TO_EARLIEST) {
             if (!upper.isPresent()) {
-                throw new IllegalArgumentException("the range of conjunction is unbounded at the upper end: " + range);
+                throw new IllegalArgumentException("range is unbounded at the upper end: " + range);
             }
             return StreamSupport.stream(Spliterators.spliteratorUnknownSize(
-                         new NaiveDateIterator(conjunction, upper.get(), lower, order),
+                         new NaiveDateIterator(upper.get(), lower, order),
                          Spliterator.ORDERED | Spliterator.DISTINCT | Spliterator.NONNULL | Spliterator.IMMUTABLE),
                      false);
         } else {
@@ -112,11 +116,9 @@ public final class NaiveDateSourceStreamer implements SourceStreamer<LocalDate> 
 
     private static class NaiveDateIterator implements Iterator<LocalDate> {
         NaiveDateIterator(
-                final Conjunction<LocalDate> conjunction,
                 final LocalDate from,
                 final Optional<LocalDate> to,
                 final Order order) {
-            this.conjunction = conjunction;
             this.from = from;
             this.to = to;
             this.order = order;
@@ -160,8 +162,6 @@ public final class NaiveDateSourceStreamer implements SourceStreamer<LocalDate> 
 
             return this.last;
         }
-
-        private final Conjunction<LocalDate> conjunction;
 
         private final LocalDate from;
         private final Optional<LocalDate> to;

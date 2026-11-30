@@ -23,6 +23,7 @@ import java.util.stream.Stream;
 import org.theatime.calql.query.Atom;
 import org.theatime.calql.query.Conjunction;
 import org.theatime.calql.query.Order;
+import org.theatime.calql.query.Range;
 import org.theatime.calql.query.SourceStreamer;
 
 /**
@@ -33,7 +34,8 @@ public final class ExactDateSourceStreamer implements SourceStreamer<LocalDate> 
     }
 
     /**
-     * Returns a new streamer, which streams only the dates of {@link EitherDate} in a conjunction.
+     * Returns a new streamer, which streams only the dates of {@link EitherDate} in a conjunction,
+     * within the given range.
      *
      * @return a new streamer
      */
@@ -44,9 +46,11 @@ public final class ExactDateSourceStreamer implements SourceStreamer<LocalDate> 
     @Override
     public Stream<LocalDate> sourceStreamFrom(
             final Conjunction<LocalDate> conjunction,
-            final Order order) {
+            final Order order,
+            final Range<LocalDate> range) {
         Objects.requireNonNull(conjunction, "conjunction");
         Objects.requireNonNull(order, "order");
+        Objects.requireNonNull(range, "range");
 
         // |dates| is null until the first EitherDate is found.
         // It must be distinguished from an empty set, which means that the intersection has become empty.
@@ -66,9 +70,8 @@ public final class ExactDateSourceStreamer implements SourceStreamer<LocalDate> 
         if (dates == null) {
             throw new IllegalArgumentException("conjunction has no EitherDate: " + conjunction);
         }
-        if (conjunction.range().isEmpty()) {
-            return Stream.<LocalDate>empty();
-        }
+        dates.removeIf(date -> !range.contains(date));
+
         if (order == Order.FROM_EARLIEST_TO_LATEST) {
             return dates.stream();
         } else if (order == Order.FROM_LATEST_TO_EARLIEST) {

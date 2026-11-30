@@ -29,79 +29,98 @@ import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 import org.theatime.calql.query.Conjunction;
 import org.theatime.calql.query.Order;
+import org.theatime.calql.query.Range;
 
 public class TestNaiveDateSourceStreamer {
     @Test
     public void testFromEarliestToLatest() {
         assertEquals(
                 List.of(LocalDate.of(2024, 2, 28), LocalDate.of(2024, 2, 29), LocalDate.of(2024, 3, 1)),
-                datesOf(Conjunction.of(EitherDate.of(LocalDate.of(2024, 2, 28), LocalDate.of(2024, 3, 1))), Order.FROM_EARLIEST_TO_LATEST));
+                datesIn(Range.between(LocalDate.of(2024, 2, 28), LocalDate.of(2024, 3, 1)), Order.FROM_EARLIEST_TO_LATEST));
     }
 
     @Test
     public void testFromLatestToEarliest() {
         assertEquals(
                 List.of(LocalDate.of(2024, 3, 1), LocalDate.of(2024, 2, 29), LocalDate.of(2024, 2, 28)),
-                datesOf(Conjunction.of(EitherDate.of(LocalDate.of(2024, 2, 28), LocalDate.of(2024, 3, 1))), Order.FROM_LATEST_TO_EARLIEST));
+                datesIn(Range.between(LocalDate.of(2024, 2, 28), LocalDate.of(2024, 3, 1)), Order.FROM_LATEST_TO_EARLIEST));
     }
 
     @Test
     public void testSingleDate() {
-        final Conjunction<LocalDate> conjunction = Conjunction.of(EitherDate.of(2024, 2, 29));
-        assertEquals(List.of(LocalDate.of(2024, 2, 29)), datesOf(conjunction, Order.FROM_EARLIEST_TO_LATEST));
-        assertEquals(List.of(LocalDate.of(2024, 2, 29)), datesOf(conjunction, Order.FROM_LATEST_TO_EARLIEST));
+        final Range<LocalDate> range = Range.between(LocalDate.of(2024, 2, 29), LocalDate.of(2024, 2, 29));
+        assertEquals(List.of(LocalDate.of(2024, 2, 29)), datesIn(range, Order.FROM_EARLIEST_TO_LATEST));
+        assertEquals(List.of(LocalDate.of(2024, 2, 29)), datesIn(range, Order.FROM_LATEST_TO_EARLIEST));
+    }
+
+    @Test
+    public void testEmptyRange() {
+        assertEquals(List.of(), datesIn(Range.empty(), Order.FROM_EARLIEST_TO_LATEST));
+        assertEquals(List.of(), datesIn(Range.empty(), Order.FROM_LATEST_TO_EARLIEST));
+    }
+
+    @Test
+    public void testOnlyTheGivenRange() {
+        // It streams the dates in the given range, without looking at the conjunction.
+        final Range<LocalDate> range = Range.between(LocalDate.of(2024, 2, 28), LocalDate.of(2024, 3, 1));
+        final List<LocalDate> expected = List.of(LocalDate.of(2024, 2, 28), LocalDate.of(2024, 2, 29), LocalDate.of(2024, 3, 1));
+        for (final Conjunction<LocalDate> conjunction : List.of(
+                Conjunction.of(EitherMonth.of(2)),
+                Conjunction.of(EitherYear.of(2024)),
+                Conjunction.of(EitherYear.of(1970)))) {
+            assertEquals(
+                    expected,
+                    NaiveDateSourceStreamer.of().sourceStreamFrom(conjunction, Order.FROM_EARLIEST_TO_LATEST, range).collect(Collectors.toList()));
+        }
     }
 
     @Test
     public void testUntilMax() {
         final LocalDate beforeMax = LocalDate.MAX.minusDays(1);
-        final Conjunction<LocalDate> conjunction = Conjunction.of(EitherDate.of(beforeMax, LocalDate.MAX));
-        assertEquals(List.of(beforeMax, LocalDate.MAX), datesOf(conjunction, Order.FROM_EARLIEST_TO_LATEST));
-        assertEquals(List.of(LocalDate.MAX, beforeMax), datesOf(conjunction, Order.FROM_LATEST_TO_EARLIEST));
+        final Range<LocalDate> range = Range.between(beforeMax, LocalDate.MAX);
+        assertEquals(List.of(beforeMax, LocalDate.MAX), datesIn(range, Order.FROM_EARLIEST_TO_LATEST));
+        assertEquals(List.of(LocalDate.MAX, beforeMax), datesIn(range, Order.FROM_LATEST_TO_EARLIEST));
     }
 
     @Test
     public void testUntilMin() {
         final LocalDate afterMin = LocalDate.MIN.plusDays(1);
-        final Conjunction<LocalDate> conjunction = Conjunction.of(EitherDate.of(LocalDate.MIN, afterMin));
-        assertEquals(List.of(LocalDate.MIN, afterMin), datesOf(conjunction, Order.FROM_EARLIEST_TO_LATEST));
-        assertEquals(List.of(afterMin, LocalDate.MIN), datesOf(conjunction, Order.FROM_LATEST_TO_EARLIEST));
+        final Range<LocalDate> range = Range.between(LocalDate.MIN, afterMin);
+        assertEquals(List.of(LocalDate.MIN, afterMin), datesIn(range, Order.FROM_EARLIEST_TO_LATEST));
+        assertEquals(List.of(afterMin, LocalDate.MIN), datesIn(range, Order.FROM_LATEST_TO_EARLIEST));
     }
 
     @Test
     public void testBeyondMax() {
         // The range has no upper end. It streams the dates until LocalDate.MAX, and fails when going beyond it.
-        final Conjunction<LocalDate> conjunction = Conjunction.of(AfterYear.orEqualTo(LocalDate.MAX.getYear()));
-        final List<LocalDate> dates = NaiveDateSourceStreamer.of()
-                .sourceStreamFrom(conjunction, Order.FROM_EARLIEST_TO_LATEST)
-                .limit(LocalDate.MAX.lengthOfYear())
-                .collect(Collectors.toList());
-        assertEquals(LocalDate.MAX, dates.get(dates.size() - 1));
-        assertThrows(DateTimeException.class, () -> datesOf(conjunction, Order.FROM_EARLIEST_TO_LATEST));
+        final LocalDate beforeMax = LocalDate.MAX.minusDays(1);
+        final Range<LocalDate> range = Range.atLeast(beforeMax);
+        assertEquals(
+                List.of(beforeMax, LocalDate.MAX),
+                NaiveDateSourceStreamer.of().sourceStreamFrom(Conjunction.of(), Order.FROM_EARLIEST_TO_LATEST, range).limit(2).collect(Collectors.toList()));
+        assertThrows(DateTimeException.class, () -> datesIn(range, Order.FROM_EARLIEST_TO_LATEST));
     }
 
     @Test
     public void testBeyondMin() {
         // The range has no lower end. It streams the dates until LocalDate.MIN, and fails when going beyond it.
-        final Conjunction<LocalDate> conjunction = Conjunction.of(BeforeYear.orEqualTo(LocalDate.MIN.getYear()));
-        final List<LocalDate> dates = NaiveDateSourceStreamer.of()
-                .sourceStreamFrom(conjunction, Order.FROM_LATEST_TO_EARLIEST)
-                .limit(LocalDate.MIN.lengthOfYear())
-                .collect(Collectors.toList());
-        assertEquals(LocalDate.MIN, dates.get(dates.size() - 1));
-        assertThrows(DateTimeException.class, () -> datesOf(conjunction, Order.FROM_LATEST_TO_EARLIEST));
+        final LocalDate afterMin = LocalDate.MIN.plusDays(1);
+        final Range<LocalDate> range = Range.atMost(afterMin);
+        assertEquals(
+                List.of(afterMin, LocalDate.MIN),
+                NaiveDateSourceStreamer.of().sourceStreamFrom(Conjunction.of(), Order.FROM_LATEST_TO_EARLIEST, range).limit(2).collect(Collectors.toList()));
+        assertThrows(DateTimeException.class, () -> datesIn(range, Order.FROM_LATEST_TO_EARLIEST));
     }
 
     @Test
     public void testSorted() {
-        final Conjunction<LocalDate> conjunction = Conjunction.of(EitherDate.of(LocalDate.of(2024, 2, 28), LocalDate.of(2024, 3, 1)));
+        final Range<LocalDate> range = Range.between(LocalDate.of(2024, 2, 28), LocalDate.of(2024, 3, 1));
         final List<LocalDate> expected = List.of(LocalDate.of(2024, 2, 28), LocalDate.of(2024, 2, 29), LocalDate.of(2024, 3, 1));
-        assertEquals(
-                expected,
-                NaiveDateSourceStreamer.of().sourceStreamFrom(conjunction, Order.FROM_EARLIEST_TO_LATEST).sorted().collect(Collectors.toList()));
-        assertEquals(
-                expected,
-                NaiveDateSourceStreamer.of().sourceStreamFrom(conjunction, Order.FROM_LATEST_TO_EARLIEST).sorted().collect(Collectors.toList()));
+        for (final Order order : List.of(Order.FROM_EARLIEST_TO_LATEST, Order.FROM_LATEST_TO_EARLIEST)) {
+            assertEquals(
+                    expected,
+                    NaiveDateSourceStreamer.of().sourceStreamFrom(Conjunction.of(), order, range).sorted().collect(Collectors.toList()));
+        }
     }
 
     @Test
@@ -115,30 +134,27 @@ public class TestNaiveDateSourceStreamer {
     @Test
     public void testUnboundedAtTheEndToStartFrom() {
         // It is applicable, but there is no date to start from.
-        final NaiveDateSourceStreamer streamer = NaiveDateSourceStreamer.of();
         for (final Order order : List.of(Order.FROM_EARLIEST_TO_LATEST, Order.FROM_LATEST_TO_EARLIEST)) {
-            assertTrue(streamer.isApplicableTo(Conjunction.of(EitherMonth.of(2)), order));
-            assertThrows(IllegalArgumentException.class, () -> streamer.sourceStreamFrom(Conjunction.of(EitherMonth.of(2)), order));
+            assertTrue(NaiveDateSourceStreamer.of().isApplicableTo(Conjunction.of(), order));
+            assertThrows(IllegalArgumentException.class, () -> datesIn(Range.whole(), order));
         }
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> streamer.sourceStreamFrom(Conjunction.of(BeforeYear.of(2024)), Order.FROM_EARLIEST_TO_LATEST));
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> streamer.sourceStreamFrom(Conjunction.of(AfterYear.of(2024)), Order.FROM_LATEST_TO_EARLIEST));
+        assertThrows(IllegalArgumentException.class, () -> datesIn(Range.atMost(LocalDate.of(2024, 1, 1)), Order.FROM_EARLIEST_TO_LATEST));
+        assertThrows(IllegalArgumentException.class, () -> datesIn(Range.atLeast(LocalDate.of(2024, 1, 1)), Order.FROM_LATEST_TO_EARLIEST));
     }
 
     @Test
     public void testNull() {
         final NaiveDateSourceStreamer streamer = NaiveDateSourceStreamer.of();
         final Conjunction<LocalDate> conjunction = Conjunction.of(EitherYear.of(2024));
-        assertThrows(NullPointerException.class, () -> streamer.sourceStreamFrom(null, Order.FROM_EARLIEST_TO_LATEST));
-        assertThrows(NullPointerException.class, () -> streamer.sourceStreamFrom(conjunction, null));
+        final Range<LocalDate> range = conjunction.range();
+        assertThrows(NullPointerException.class, () -> streamer.sourceStreamFrom(null, Order.FROM_EARLIEST_TO_LATEST, range));
+        assertThrows(NullPointerException.class, () -> streamer.sourceStreamFrom(conjunction, null, range));
+        assertThrows(NullPointerException.class, () -> streamer.sourceStreamFrom(conjunction, Order.FROM_EARLIEST_TO_LATEST, null));
         assertThrows(NullPointerException.class, () -> streamer.isApplicableTo(null, Order.FROM_EARLIEST_TO_LATEST));
         assertThrows(NullPointerException.class, () -> streamer.isApplicableTo(conjunction, null));
     }
 
-    private static List<LocalDate> datesOf(final Conjunction<LocalDate> conjunction, final Order order) {
-        return NaiveDateSourceStreamer.of().sourceStreamFrom(conjunction, order).collect(Collectors.toList());
+    private static List<LocalDate> datesIn(final Range<LocalDate> range, final Order order) {
+        return NaiveDateSourceStreamer.of().sourceStreamFrom(Conjunction.of(), order, range).collect(Collectors.toList());
     }
 }

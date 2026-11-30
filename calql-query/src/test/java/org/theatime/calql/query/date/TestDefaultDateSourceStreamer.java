@@ -27,6 +27,7 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.theatime.calql.query.Conjunction;
 import org.theatime.calql.query.Order;
+import org.theatime.calql.query.Range;
 
 public class TestDefaultDateSourceStreamer {
     @Test
@@ -119,11 +120,43 @@ public class TestDefaultDateSourceStreamer {
     }
 
     @Test
+    public void testOnlyInTheGivenRange() {
+        // The conjunctions are unbounded, or wider than the given range.
+        final Range<LocalDate> range = Range.between(LocalDate.of(1972, 2, 28), LocalDate.of(1972, 3, 1));
+        assertEquals(
+                List.of(LocalDate.of(1972, 2, 28), LocalDate.of(1972, 2, 29), LocalDate.of(1972, 3, 1)),
+                DefaultDateSourceStreamer.of()
+                        .sourceStreamFrom(Conjunction.of(EitherMonth.of(2)), Order.FROM_EARLIEST_TO_LATEST, range)
+                        .collect(Collectors.toList()));
+        assertEquals(
+                List.of(LocalDate.of(1972, 2, 29)),
+                DefaultDateSourceStreamer.of()
+                        .sourceStreamFrom(
+                                Conjunction.of(EitherDate.of(LocalDate.of(1972, 2, 27), LocalDate.of(1972, 2, 29), LocalDate.of(1973, 1, 18))),
+                                Order.FROM_EARLIEST_TO_LATEST,
+                                range)
+                        .collect(Collectors.toList()));
+    }
+
+    @Test
+    public void testEmptyRange() {
+        for (final Conjunction<LocalDate> conjunction : List.of(Conjunction.of(EitherMonth.of(2)), Conjunction.of(EitherDate.of(1972, 2, 29)))) {
+            assertEquals(
+                    List.of(),
+                    DefaultDateSourceStreamer.of()
+                            .sourceStreamFrom(conjunction, Order.FROM_EARLIEST_TO_LATEST, Range.empty())
+                            .collect(Collectors.toList()));
+        }
+    }
+
+    @Test
     public void testNull() {
         final DefaultDateSourceStreamer streamer = DefaultDateSourceStreamer.of();
         final Conjunction<LocalDate> conjunction = Conjunction.of(EitherYear.of(1970));
-        assertThrows(NullPointerException.class, () -> streamer.sourceStreamFrom(null, Order.FROM_EARLIEST_TO_LATEST));
-        assertThrows(NullPointerException.class, () -> streamer.sourceStreamFrom(conjunction, null));
+        final Range<LocalDate> range = conjunction.range();
+        assertThrows(NullPointerException.class, () -> streamer.sourceStreamFrom(null, Order.FROM_EARLIEST_TO_LATEST, range));
+        assertThrows(NullPointerException.class, () -> streamer.sourceStreamFrom(conjunction, null, range));
+        assertThrows(NullPointerException.class, () -> streamer.sourceStreamFrom(conjunction, Order.FROM_EARLIEST_TO_LATEST, null));
         assertThrows(NullPointerException.class, () -> streamer.isApplicableTo(null, Order.FROM_EARLIEST_TO_LATEST));
         assertThrows(NullPointerException.class, () -> streamer.isApplicableTo(conjunction, null));
     }

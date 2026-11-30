@@ -27,6 +27,7 @@ import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 import org.theatime.calql.query.Conjunction;
 import org.theatime.calql.query.Order;
+import org.theatime.calql.query.Range;
 
 public class TestExactDateSourceStreamer {
     @Test
@@ -60,6 +61,25 @@ public class TestExactDateSourceStreamer {
     }
 
     @Test
+    public void testOnlyInTheGivenRange() {
+        final Conjunction<LocalDate> conjunction = Conjunction.of(EitherDate.of(JAN1, JAN2, JAN3, JAN4));
+        assertEquals(List.of(JAN2, JAN3), source(conjunction, Order.FROM_EARLIEST_TO_LATEST, Range.between(JAN2, JAN3)));
+        assertEquals(List.of(JAN3, JAN2), source(conjunction, Order.FROM_LATEST_TO_EARLIEST, Range.between(JAN2, JAN3)));
+        assertEquals(List.of(JAN3, JAN4), source(conjunction, Order.FROM_EARLIEST_TO_LATEST, Range.atLeast(JAN3)));
+        assertEquals(List.of(JAN1, JAN2), source(conjunction, Order.FROM_EARLIEST_TO_LATEST, Range.atMost(JAN2)));
+        assertEquals(List.of(), source(conjunction, Order.FROM_EARLIEST_TO_LATEST, Range.atLeast(LocalDate.of(1970, 1, 5))));
+        assertEquals(List.of(), source(conjunction, Order.FROM_EARLIEST_TO_LATEST, Range.empty()));
+    }
+
+    @Test
+    public void testUnboundedRange() {
+        // It needs no date to start from, unlike NaiveDateSourceStreamer.
+        final Conjunction<LocalDate> conjunction = Conjunction.of(EitherDate.of(JAN1, JAN2));
+        assertEquals(List.of(JAN1, JAN2), source(conjunction, Order.FROM_EARLIEST_TO_LATEST, Range.whole()));
+        assertEquals(List.of(JAN2, JAN1), source(conjunction, Order.FROM_LATEST_TO_EARLIEST, Range.whole()));
+    }
+
+    @Test
     public void testApplicable() {
         final ExactDateSourceStreamer streamer = ExactDateSourceStreamer.of();
         final Conjunction<LocalDate> conjunction = Conjunction.of(EitherMonth.of(1), EitherDate.of(JAN1));
@@ -75,7 +95,7 @@ public class TestExactDateSourceStreamer {
         assertNotApplicable(Conjunction.of(EitherYear.of(1970), EitherMonth.of(1)));
         assertNotApplicable(Conjunction.of(EitherYear.of(1970), NeitherDate.of(JAN1)));
 
-        // It is not applicable without EitherDate even if the range is empty.
+        // It is not applicable without EitherDate even if the range of the conjunction is empty.
         assertNotApplicable(Conjunction.of(EitherYear.of(1970), EitherYear.of(1971)));
     }
 
@@ -83,8 +103,10 @@ public class TestExactDateSourceStreamer {
     public void testNull() {
         final ExactDateSourceStreamer streamer = ExactDateSourceStreamer.of();
         final Conjunction<LocalDate> conjunction = Conjunction.of(EitherDate.of(JAN1));
-        assertThrows(NullPointerException.class, () -> streamer.sourceStreamFrom(null, Order.FROM_EARLIEST_TO_LATEST));
-        assertThrows(NullPointerException.class, () -> streamer.sourceStreamFrom(conjunction, null));
+        final Range<LocalDate> range = conjunction.range();
+        assertThrows(NullPointerException.class, () -> streamer.sourceStreamFrom(null, Order.FROM_EARLIEST_TO_LATEST, range));
+        assertThrows(NullPointerException.class, () -> streamer.sourceStreamFrom(conjunction, null, range));
+        assertThrows(NullPointerException.class, () -> streamer.sourceStreamFrom(conjunction, Order.FROM_EARLIEST_TO_LATEST, null));
         assertThrows(NullPointerException.class, () -> streamer.isApplicableTo(null, Order.FROM_EARLIEST_TO_LATEST));
         assertThrows(NullPointerException.class, () -> streamer.isApplicableTo(conjunction, null));
     }
@@ -92,12 +114,17 @@ public class TestExactDateSourceStreamer {
     private static void assertNotApplicable(final Conjunction<LocalDate> conjunction) {
         for (final Order order : List.of(Order.FROM_EARLIEST_TO_LATEST, Order.FROM_LATEST_TO_EARLIEST)) {
             assertFalse(ExactDateSourceStreamer.of().isApplicableTo(conjunction, order));
-            assertThrows(IllegalArgumentException.class, () -> ExactDateSourceStreamer.of().sourceStreamFrom(conjunction, order));
+            assertThrows(IllegalArgumentException.class, () -> source(conjunction, order));
+            assertThrows(IllegalArgumentException.class, () -> source(conjunction, order, Range.between(JAN1, JAN4)));
         }
     }
 
     private static List<LocalDate> source(final Conjunction<LocalDate> conjunction, final Order order) {
-        return ExactDateSourceStreamer.of().sourceStreamFrom(conjunction, order).collect(Collectors.toList());
+        return source(conjunction, order, conjunction.range());
+    }
+
+    private static List<LocalDate> source(final Conjunction<LocalDate> conjunction, final Order order, final Range<LocalDate> range) {
+        return ExactDateSourceStreamer.of().sourceStreamFrom(conjunction, order, range).collect(Collectors.toList());
     }
 
     private static final LocalDate JAN1 = LocalDate.of(1970, 1, 1);

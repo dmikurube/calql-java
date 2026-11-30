@@ -21,6 +21,7 @@ import java.util.Objects;
 import java.util.stream.Stream;
 import org.theatime.calql.query.Conjunction;
 import org.theatime.calql.query.Order;
+import org.theatime.calql.query.Range;
 import org.theatime.calql.query.SourceStreamer;
 
 /**
@@ -45,20 +46,18 @@ public final class DefaultDateSourceStreamer implements SourceStreamer<LocalDate
     @Override
     public Stream<LocalDate> sourceStreamFrom(
             final Conjunction<LocalDate> conjunction,
-            final Order order) {
+            final Order order,
+            final Range<LocalDate> range) {
         Objects.requireNonNull(conjunction, "conjunction");
         Objects.requireNonNull(order, "order");
-
-        if (conjunction.range().isEmpty()) {
-            return Stream.<LocalDate>empty();
-        }
+        Objects.requireNonNull(range, "range");
 
         if (this.exactDateStreamer.isApplicableTo(conjunction, order)) {
-            return this.exactDateStreamer.sourceStreamFrom(conjunction, order);
+            return this.exactDateStreamer.sourceStreamFrom(conjunction, order, range);
         }
 
         // Last resort -- iterate all dates naively.
-        return this.naiveStreamer.sourceStreamFrom(conjunction, order);
+        return this.naiveStreamer.sourceStreamFrom(conjunction, order, range);
     }
 
     @Override

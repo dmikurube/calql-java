@@ -22,9 +22,12 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.theatime.calql.query.date.AfterYear;
 import org.theatime.calql.query.date.BeforeYear;
@@ -165,6 +168,28 @@ public class TestConjunction {
 
         // A set never equals a list, even of the same elements.
         assertNotEquals(List.of(EitherYear.of(1970), EitherMonth.of(6)), c);
+    }
+
+    @Test
+    public void testStreamByPassesItsRange() {
+        final Conjunction<LocalDate> conjunction = Conjunction.of(EitherYear.of(2024), EitherMonth.of(2));
+        final ArrayList<Range<LocalDate>> ranges = new ArrayList<>();
+        final SourceStreamer<LocalDate> streamer = new SourceStreamer<>() {
+            @Override
+            public Stream<LocalDate> sourceStreamFrom(final Conjunction<LocalDate> conjunction, final Order order, final Range<LocalDate> range) {
+                ranges.add(range);
+                return Stream.of(LocalDate.of(2024, 1, 31), LocalDate.of(2024, 2, 1));
+            }
+
+            @Override
+            public boolean isApplicableTo(final Conjunction<LocalDate> conjunction, final Order order) {
+                return true;
+            }
+        };
+        assertEquals(
+                List.of(LocalDate.of(2024, 2, 1)),
+                conjunction.streamBy(streamer, Order.FROM_EARLIEST_TO_LATEST).collect(Collectors.toList()));
+        assertEquals(List.of(Range.between(LocalDate.of(2024, 1, 1), LocalDate.of(2024, 12, 31))), ranges);
     }
 
     @Test
