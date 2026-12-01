@@ -24,9 +24,9 @@ This means that you take responsibility for every part of your pull request, reg
 Copyright and License
 ----------------------
 
-By opening a pull request in this project, contributors confirm that they own all the copyright to their pull request, and they agree that their pull request is licensed under the [Apache License, Version 2.0](https://www.apache.org/licenses/LICENSE-2.0).
+By opening a pull request in this project, contributors confirm that they have the right to submit everything it contains, that they own the copyright in any newly introduced copyrightable material, and that they agree to license such material under the [Apache License, Version 2.0](https://www.apache.org/licenses/LICENSE-2.0).
 
-This means that you need to make sure that all of your pull request is your own work of authorship, which reflects your own intention and creative contribution, and that you own all the copyright to it, so that you can license it under the [Apache License, Version 2.0](https://www.apache.org/licenses/LICENSE-2.0).
+This means that you need to make sure that any newly introduced copyrightable material in your pull request is your own work of authorship, reflecting your own intention and creative contribution, and that you own the copyright in it so that you can license it under the [Apache License, Version 2.0](https://www.apache.org/licenses/LICENSE-2.0).
 
 Decision-making and Forking
 ----------------------------
