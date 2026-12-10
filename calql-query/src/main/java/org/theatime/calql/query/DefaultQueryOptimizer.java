@@ -22,11 +22,15 @@ import java.util.Objects;
 import java.util.stream.Stream;
 
 /**
- * Streams the candidates of the values that may satisfy a formula in negation normal form, by walking the formula
- * as written, without expanding it to disjunctive normal form.
+ * Streams the candidates of the values that may satisfy a formula in negation normal form, by combining the streams
+ * from a {@link SourceStreamer}.
  *
- * <p>It splits the formula into conjunctions of atoms, and streams the candidates for each conjunction from
- * the given {@link SourceStreamer}:
+ * <p>It is an optimizer, as everything it does is for efficiency. Streaming all the values in the range would also be
+ * correct, as the caller filters the candidates by the formula afterwards. Unlike an optimizer of relational databases,
+ * which builds an execution plan to execute afterwards, it builds the stream of the candidates directly.
+ *
+ * <p>It walks the formula as written, without expanding it to disjunctive normal form. It splits the formula into
+ * conjunctions of atoms, and streams the candidates for each conjunction from the given {@link SourceStreamer}:
  *
  * <ul>
  * <li>An "or" merges the streams of its operands in order, without duplicates.
@@ -46,22 +50,22 @@ import java.util.stream.Stream;
  *
  * @param <T> the type of values to stream
  */
-final class NegationNormalFormulaPlanner<T extends Comparable<? super T>> {
-    private NegationNormalFormulaPlanner(final SourceStreamer<T> sourceStreamer) {
+public final class DefaultQueryOptimizer<T extends Comparable<? super T>> {
+    private DefaultQueryOptimizer(final SourceStreamer<T> sourceStreamer) {
         this.sourceStreamer = sourceStreamer;
     }
 
     /**
-     * Returns a new planner, which streams the candidates for each conjunction from {@code sourceStreamer}.
+     * Returns a new optimizer, which streams the candidates for each conjunction from {@code sourceStreamer}.
      *
      * @param <T>  the type of values to stream
      * @param sourceStreamer  the streamer of the candidates for each conjunction, not null
-     * @return a new planner
+     * @return a new optimizer
      * @throws NullPointerException  if {@code sourceStreamer} is null
      */
-    static <T extends Comparable<? super T>> NegationNormalFormulaPlanner<T> of(final SourceStreamer<T> sourceStreamer) {
+    public static <T extends Comparable<? super T>> DefaultQueryOptimizer<T> of(final SourceStreamer<T> sourceStreamer) {
         Objects.requireNonNull(sourceStreamer, "sourceStreamer");
-        return new NegationNormalFormulaPlanner<T>(sourceStreamer);
+        return new DefaultQueryOptimizer<T>(sourceStreamer);
     }
 
     /**
@@ -71,7 +75,7 @@ final class NegationNormalFormulaPlanner<T extends Comparable<? super T>> {
      * values in {@code range} that do not satisfy {@code formula}, so the caller has to filter the stream by
      * {@code formula} afterwards. The values in the stream are in {@code order}, without duplicates.
      *
-     * <p>This planner does not verify the streams from the given {@link SourceStreamer}. If a stream from the given
+     * <p>This optimizer does not verify the streams from the given {@link SourceStreamer}. If a stream from the given
      * streamer misses a value, the stream from this method misses the value too. If a stream from the given streamer
      * is out of {@code order}, the stream from this method is out of {@code order} too.
      *
@@ -87,7 +91,7 @@ final class NegationNormalFormulaPlanner<T extends Comparable<? super T>> {
      *   or if the given {@link SourceStreamer} is not applicable to a conjunction in {@code formula}
      * @throws NullPointerException  if {@code formula}, {@code order}, or {@code range} is null
      */
-    Stream<T> sourceStreamFrom(final NegationNormalFormula<T> formula, final Order order, final Range<T> range) {
+    public Stream<T> sourceStreamFrom(final NegationNormalFormula<T> formula, final Order order, final Range<T> range) {
         Objects.requireNonNull(formula, "formula");
         Objects.requireNonNull(order, "order");
         Objects.requireNonNull(range, "range");

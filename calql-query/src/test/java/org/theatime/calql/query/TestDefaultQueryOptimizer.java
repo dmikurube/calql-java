@@ -47,7 +47,7 @@ import org.theatime.calql.query.date.NaiveDateSourceStreamer;
 import org.theatime.calql.query.date.NeitherDate;
 import org.theatime.calql.query.date.NeitherDayOfMonth;
 
-public class TestNegationNormalFormulaPlanner {
+public class TestDefaultQueryOptimizer {
     @Test
     public void testOrStreamsOnlyInTheRangesOfItsOperands() {
         final NegationNormalFormula<LocalDate> formula =
@@ -62,7 +62,7 @@ public class TestNegationNormalFormulaPlanner {
         assertEquals(expected, candidates(formula, Order.FROM_EARLIEST_TO_LATEST, range));
 
         final RecordingSourceStreamer recording = new RecordingSourceStreamer();
-        NegationNormalFormulaPlanner.of(recording).sourceStreamFrom(formula, Order.FROM_EARLIEST_TO_LATEST, range);
+        DefaultQueryOptimizer.of(recording).sourceStreamFrom(formula, Order.FROM_EARLIEST_TO_LATEST, range);
         assertEquals(
                 List.of(
                         Map.entry(
@@ -80,7 +80,7 @@ public class TestNegationNormalFormulaPlanner {
         final NegationNormalFormula<LocalDate> formula =
                 EitherYear.of(2024).and(EitherMonth.of(9)).and(EitherDayOfMonth.of(29)).toNegationNormalForm();
         final RecordingSourceStreamer recording = new RecordingSourceStreamer();
-        NegationNormalFormulaPlanner.of(recording).sourceStreamFrom(formula, Order.FROM_EARLIEST_TO_LATEST, Range.whole());
+        DefaultQueryOptimizer.of(recording).sourceStreamFrom(formula, Order.FROM_EARLIEST_TO_LATEST, Range.whole());
         assertEquals(
                 List.of(Map.entry(
                         Conjunction.of(EitherYear.of(2024), EitherMonth.of(9), EitherDayOfMonth.of(29)),
@@ -94,7 +94,7 @@ public class TestNegationNormalFormulaPlanner {
         final NegationNormalFormula<LocalDate> formula =
                 EitherYear.of(2024).or(EitherYear.of(2026)).or(EitherYear.of(2028)).toNegationNormalForm();
         final RecordingSourceStreamer recording = new RecordingSourceStreamer();
-        NegationNormalFormulaPlanner.of(recording).sourceStreamFrom(formula, Order.FROM_EARLIEST_TO_LATEST, Range.whole());
+        DefaultQueryOptimizer.of(recording).sourceStreamFrom(formula, Order.FROM_EARLIEST_TO_LATEST, Range.whole());
         assertEquals(
                 List.of(
                         Map.entry(Conjunction.of(EitherYear.of(2024)), yearOf(2024)),
@@ -109,7 +109,7 @@ public class TestNegationNormalFormulaPlanner {
         final NegationNormalFormula<LocalDate> formula =
                 EitherDayOfMonth.of(20).and(EitherYear.of(2024).or(EitherYear.of(2025))).toNegationNormalForm();
         final RecordingSourceStreamer recording = new RecordingSourceStreamer();
-        NegationNormalFormulaPlanner.of(recording).sourceStreamFrom(formula, Order.FROM_EARLIEST_TO_LATEST, Range.whole());
+        DefaultQueryOptimizer.of(recording).sourceStreamFrom(formula, Order.FROM_EARLIEST_TO_LATEST, Range.whole());
         assertEquals(
                 List.of(Map.entry(
                         Conjunction.of(EitherDayOfMonth.of(20)),
@@ -122,7 +122,7 @@ public class TestNegationNormalFormulaPlanner {
         final NegationNormalFormula<LocalDate> formula =
                 EitherYear.of(2024).or(EitherYear.of(2030)).toNegationNormalForm();
         final RecordingSourceStreamer recording = new RecordingSourceStreamer();
-        NegationNormalFormulaPlanner.of(recording).sourceStreamFrom(
+        DefaultQueryOptimizer.of(recording).sourceStreamFrom(
                 formula, Order.FROM_EARLIEST_TO_LATEST, Range.atLeast(LocalDate.of(2025, 1, 1)));
         assertEquals(List.of(Map.entry(Conjunction.of(EitherYear.of(2030)), yearOf(2030))), recording.calls);
     }
@@ -163,12 +163,12 @@ public class TestNegationNormalFormulaPlanner {
                         LocalDate.of(2026, 12, 31),
                         LocalDate.of(2027, 12, 31),
                         LocalDate.of(2028, 2, 29)),
-                NegationNormalFormulaPlanner.of(DefaultDateSourceStreamer.of())
+                DefaultQueryOptimizer.of(DefaultDateSourceStreamer.of())
                         .sourceStreamFrom(formula, Order.FROM_EARLIEST_TO_LATEST, Range.atLeast(LocalDate.of(2024, 1, 1)))
                         .filter(formula).limit(6).collect(Collectors.toList()));
         assertEquals(
                 List.of(LocalDate.of(2023, 12, 31), LocalDate.of(2022, 12, 31), LocalDate.of(2021, 12, 31), LocalDate.of(2020, 12, 31)),
-                NegationNormalFormulaPlanner.of(DefaultDateSourceStreamer.of())
+                DefaultQueryOptimizer.of(DefaultDateSourceStreamer.of())
                         .sourceStreamFrom(formula, Order.FROM_LATEST_TO_EARLIEST, Range.atMost(LocalDate.of(2024, 1, 1)))
                         .filter(formula).limit(4).collect(Collectors.toList()));
     }
@@ -195,19 +195,19 @@ public class TestNegationNormalFormulaPlanner {
 
     @Test
     public void testNotApplicable() {
-        final NegationNormalFormulaPlanner<LocalDate> planner = NegationNormalFormulaPlanner.of(ExactDateSourceStreamer.of());
+        final DefaultQueryOptimizer<LocalDate> optimizer = DefaultQueryOptimizer.of(ExactDateSourceStreamer.of());
         assertEquals(
                 List.of(LocalDate.of(2024, 2, 29)),
-                planner.sourceStreamFrom(EitherDate.of(2024, 2, 29), Order.FROM_EARLIEST_TO_LATEST, Range.whole())
+                optimizer.sourceStreamFrom(EitherDate.of(2024, 2, 29), Order.FROM_EARLIEST_TO_LATEST, Range.whole())
                         .collect(Collectors.toList()));
         assertThrows(
                 IllegalArgumentException.class,
-                () -> planner.sourceStreamFrom(
+                () -> optimizer.sourceStreamFrom(
                         EitherDate.of(2024, 2, 29).or(EitherYear.of(2024)).toNegationNormalForm(),
                         Order.FROM_EARLIEST_TO_LATEST,
                         Range.whole()));
 
-        // The planner does not call a streamer that is not applicable, even if the streamer would not reject the call.
+        // The optimizer does not call a streamer that is not applicable, even if the streamer would not reject the call.
         final RecordingSourceStreamer notApplicable = new RecordingSourceStreamer() {
             @Override
             public boolean isApplicableTo(final Conjunction<LocalDate> conjunction, final Order order) {
@@ -216,18 +216,18 @@ public class TestNegationNormalFormulaPlanner {
         };
         assertThrows(
                 IllegalArgumentException.class,
-                () -> NegationNormalFormulaPlanner.of(notApplicable).sourceStreamFrom(
+                () -> DefaultQueryOptimizer.of(notApplicable).sourceStreamFrom(
                         EitherYear.of(2024), Order.FROM_EARLIEST_TO_LATEST, Range.whole()));
         assertEquals(List.of(), notApplicable.calls);
     }
 
     @Test
     public void testNulls() {
-        final NegationNormalFormulaPlanner<LocalDate> planner = NegationNormalFormulaPlanner.of(DefaultDateSourceStreamer.of());
-        assertThrows(NullPointerException.class, () -> NegationNormalFormulaPlanner.<LocalDate>of(null));
-        assertThrows(NullPointerException.class, () -> planner.sourceStreamFrom(null, Order.FROM_EARLIEST_TO_LATEST, Range.whole()));
-        assertThrows(NullPointerException.class, () -> planner.sourceStreamFrom(EitherYear.of(2024), null, Range.whole()));
-        assertThrows(NullPointerException.class, () -> planner.sourceStreamFrom(EitherYear.of(2024), Order.FROM_EARLIEST_TO_LATEST, null));
+        final DefaultQueryOptimizer<LocalDate> optimizer = DefaultQueryOptimizer.of(DefaultDateSourceStreamer.of());
+        assertThrows(NullPointerException.class, () -> DefaultQueryOptimizer.<LocalDate>of(null));
+        assertThrows(NullPointerException.class, () -> optimizer.sourceStreamFrom(null, Order.FROM_EARLIEST_TO_LATEST, Range.whole()));
+        assertThrows(NullPointerException.class, () -> optimizer.sourceStreamFrom(EitherYear.of(2024), null, Range.whole()));
+        assertThrows(NullPointerException.class, () -> optimizer.sourceStreamFrom(EitherYear.of(2024), Order.FROM_EARLIEST_TO_LATEST, null));
     }
 
     @Test
@@ -303,7 +303,7 @@ public class TestNegationNormalFormulaPlanner {
     }
 
     private static List<LocalDate> candidates(final NegationNormalFormula<LocalDate> formula, final Order order, final Range<LocalDate> range) {
-        return NegationNormalFormulaPlanner.of(DefaultDateSourceStreamer.of())
+        return DefaultQueryOptimizer.of(DefaultDateSourceStreamer.of())
                 .sourceStreamFrom(formula, order, range).collect(Collectors.toList());
     }
 
@@ -315,7 +315,7 @@ public class TestNegationNormalFormulaPlanner {
         final RecordingSourceStreamer recording = new RecordingSourceStreamer();
         assertThrows(
                 IllegalArgumentException.class,
-                () -> NegationNormalFormulaPlanner.of(recording).sourceStreamFrom(formula, order, range));
+                () -> DefaultQueryOptimizer.of(recording).sourceStreamFrom(formula, order, range));
         // The start is checked before any streamer is called.
         assertEquals(List.of(), recording.calls);
     }
