@@ -48,6 +48,9 @@ import java.util.stream.Stream;
  * <p>Choosing a streamer for each conjunction is left to the given {@link SourceStreamer}, such as
  * {@link org.theatime.calql.query.date.DefaultDateSourceStreamer}, which chooses another streamer to delegate to.
  *
+ * <p>{@link org.theatime.calql.query.date.DateQueryEngine} streams the candidates by this optimizer, with the
+ * {@link SourceStreamer} given to the engine.
+ *
  * @param <T> the type of values to stream
  */
 public final class DefaultQueryOptimizer<T extends Comparable<? super T>> {
