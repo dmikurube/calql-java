@@ -95,6 +95,48 @@ public class TestDateQueryEngine {
     }
 
     @Test
+    public void testWeekdaysExceptHolidays() {
+        final DateQueryEngine engine = DateQueryEngine.builder().build();
+        final Formula<LocalDate> holidays = EitherDate.of(2024, 1, 1).or(EitherDate.of(2024, 1, 8));
+        final Formula<LocalDate> formula = And.of(
+                EitherYear.of(2024),
+                EitherMonth.of(1),
+                Not.of(EitherDayOfWeek.of(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY)),
+                Not.of(holidays));
+
+        final List<LocalDate> expected = List.of(
+                2, 3, 4, 5,
+                9, 10, 11, 12,
+                15, 16, 17, 18, 19,
+                22, 23, 24, 25, 26,
+                29, 30, 31).stream().map(day -> LocalDate.of(2024, 1, day)).collect(Collectors.toList());
+        assertEquals(expected, dates(engine, formula, Order.FROM_EARLIEST_TO_LATEST, Long.MAX_VALUE));
+        assertEquals(reversed(expected), dates(engine, formula, Order.FROM_LATEST_TO_EARLIEST, Long.MAX_VALUE));
+    }
+
+    @Test
+    public void testExclusionOfManyMonthDays() {
+        final DateQueryEngine engine = DateQueryEngine.builder().build();
+        final LocalDate start = LocalDate.of(2024, 1, 1);
+        final ArrayList<LocalDate> excludedDates = new ArrayList<>();
+        final ArrayList<Formula<LocalDate>> excludedMonthDays = new ArrayList<>();
+        for (int i = 0; i < 30; i++) {
+            final LocalDate date = start.plusDays(12L * i);
+            excludedDates.add(date);
+            excludedMonthDays.add(EitherMonth.of(date.getMonthValue()).and(EitherDayOfMonth.of(date.getDayOfMonth())));
+        }
+
+        // Negating the 30 pairs gives an "and" of 30 "or"s in NNF.
+        // Expanding it to DNF would generate 2^30 combinations to query just one year.
+        final Formula<LocalDate> formula = EitherYear.of(2024).and(Not.of(Or.of(excludedMonthDays)));
+        final List<LocalDate> expected = start.datesUntil(start.plusYears(1))
+                .filter(date -> !excludedDates.contains(date))
+                .collect(Collectors.toList());
+        assertEquals(expected, dates(engine, formula, Order.FROM_EARLIEST_TO_LATEST, Long.MAX_VALUE));
+        assertEquals(reversed(expected), dates(engine, formula, Order.FROM_LATEST_TO_EARLIEST, Long.MAX_VALUE));
+    }
+
+    @Test
     public void testRangeOfTheEngine() {
         final DateQueryEngine engine = DateQueryEngine.builder()
                 .range(Range.between(LocalDate.of(2024, 12, 30), LocalDate.of(2025, 1, 2)))

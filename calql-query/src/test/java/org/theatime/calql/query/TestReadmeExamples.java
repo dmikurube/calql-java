@@ -25,7 +25,7 @@ import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 import org.theatime.calql.query.date.AfterDayOfMonth;
 import org.theatime.calql.query.date.BeforeDayOfMonth;
-import org.theatime.calql.query.date.DefaultDateSourceStreamer;
+import org.theatime.calql.query.date.DateQueryEngine;
 import org.theatime.calql.query.date.EitherDayOfMonth;
 import org.theatime.calql.query.date.EitherDayOfWeek;
 import org.theatime.calql.query.date.EitherMonth;
@@ -40,7 +40,7 @@ public class TestReadmeExamples {
      */
     @Test
     public void testDayOfWeek() {
-        final List<LocalDate> dates = query(Conjunction.of(
+        final List<LocalDate> dates = query(And.of(
                 EitherYear.of(2024),
                 EitherMonth.of(9),
                 EitherDayOfMonth.of(29)));
@@ -54,7 +54,7 @@ public class TestReadmeExamples {
      */
     @Test
     public void testFirstWednesdays() {
-        final List<LocalDate> dates = query(Conjunction.of(
+        final List<LocalDate> dates = query(And.of(
                 EitherYear.of(2023),
                 AfterDayOfMonth.orEqualTo(1),
                 BeforeDayOfMonth.orEqualTo(7),
@@ -78,7 +78,12 @@ public class TestReadmeExamples {
                 .collect(Collectors.toList()));
     }
 
-    private static List<LocalDate> query(final Conjunction<LocalDate> conjunction) {
-        return conjunction.streamBy(DefaultDateSourceStreamer.of(), Order.FROM_EARLIEST_TO_LATEST).collect(Collectors.toList());
+    private static List<LocalDate> query(final Formula<LocalDate> formula) {
+        final DateQueryEngine engine = DateQueryEngine.builder().build();
+        return engine.where(formula)
+                .orderBy(Order.FROM_EARLIEST_TO_LATEST)
+                .limit(Long.MAX_VALUE)
+                .stream()
+                .collect(Collectors.toList());
     }
 }
