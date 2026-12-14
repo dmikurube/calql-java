@@ -127,6 +127,9 @@ public final class Conjunction<T extends Comparable<? super T>> extends Abstract
     /**
      * Streams the values that satisfy this conjunction, in {@code order}.
      *
+     * <p>This method is intended for trying out and testing {@link SourceStreamer} implementations.
+     * It may change or be removed in a future release without preserving backward compatibility.
+     *
      * <p>It streams the candidates of the values in {@link #range()} from {@code sourceStreamer},
      * and filters them by this conjunction.
      * The result is correct as long as {@code sourceStreamer} does not miss any values that satisfy this conjunction.
