@@ -120,6 +120,25 @@ public class TestDefaultDateSourceStreamer {
     }
 
     @Test
+    public void testYearMonthDayAndExactDate() {
+        final DefaultDateSourceStreamer streamer = DefaultDateSourceStreamer.of();
+        final Conjunction<LocalDate> conjunction = Conjunction.of(
+                EitherYear.of(2023, 2024), EitherMonth.of(2), EitherDayOfMonth.of(28, 29));
+        final LocalDate leapDay = LocalDate.of(2024, 2, 29);
+        assertEquals(
+                List.of(leapDay, LocalDate.of(2024, 2, 28), LocalDate.of(2023, 2, 28)),
+                streamer.sourceStreamFrom(conjunction, Order.FROM_LATEST_TO_EARLIEST, conjunction.range())
+                        .collect(Collectors.toList()));
+
+        // EitherDate takes precedence even when the other three columns are all specified.
+        final Conjunction<LocalDate> withDates = conjunction.with(EitherDate.of(LocalDate.of(2023, 2, 28), leapDay));
+        assertEquals(
+                List.of(LocalDate.of(2023, 2, 28), leapDay),
+                streamer.sourceStreamFrom(withDates, Order.FROM_EARLIEST_TO_LATEST, withDates.range())
+                        .collect(Collectors.toList()));
+    }
+
+    @Test
     public void testOnlyInTheGivenRange() {
         // The conjunctions are unbounded, or wider than the given range.
         final Range<LocalDate> range = Range.between(LocalDate.of(1972, 2, 28), LocalDate.of(1972, 3, 1));

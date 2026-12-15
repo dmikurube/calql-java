@@ -25,17 +25,23 @@ import org.theatime.calql.query.Range;
 import org.theatime.calql.query.SourceStreamer;
 
 /**
- * Generates a stream of possible dates with being hinted from {@link Conjunction}.
+ * Chooses a {@link SourceStreamer} for each {@link Conjunction} of date atoms.
  */
 public final class DefaultDateSourceStreamer implements SourceStreamer<LocalDate> {
     private DefaultDateSourceStreamer() {
         this.exactDateStreamer = ExactDateSourceStreamer.of();
+        this.yearMonthDayStreamer = YearMonthDaySourceStreamer.of();
         this.naiveStreamer = NaiveDateSourceStreamer.of();
     }
 
     /**
-     * Returns a new streamer, which streams the dates from {@link ExactDateSourceStreamer} if it is applicable,
-     * or from {@link NaiveDateSourceStreamer} otherwise.
+     * Returns a new streamer that uses the first applicable implementation in the following order.
+     *
+     * <ol>
+     * <li>{@link ExactDateSourceStreamer} for explicitly listed dates
+     * <li>{@link YearMonthDaySourceStreamer} for separately listed years, months, and days of the month
+     * <li>{@link NaiveDateSourceStreamer} for all other conjunctions
+     * </ol>
      *
      * @return a new streamer
      */
@@ -56,6 +62,10 @@ public final class DefaultDateSourceStreamer implements SourceStreamer<LocalDate
             return this.exactDateStreamer.sourceStreamFrom(conjunction, order, range);
         }
 
+        if (this.yearMonthDayStreamer.isApplicableTo(conjunction, order)) {
+            return this.yearMonthDayStreamer.sourceStreamFrom(conjunction, order, range);
+        }
+
         // Last resort -- iterate all dates naively.
         return this.naiveStreamer.sourceStreamFrom(conjunction, order, range);
     }
@@ -71,6 +81,8 @@ public final class DefaultDateSourceStreamer implements SourceStreamer<LocalDate
     }
 
     private final ExactDateSourceStreamer exactDateStreamer;
+
+    private final YearMonthDaySourceStreamer yearMonthDayStreamer;
 
     private final NaiveDateSourceStreamer naiveStreamer;
 }
