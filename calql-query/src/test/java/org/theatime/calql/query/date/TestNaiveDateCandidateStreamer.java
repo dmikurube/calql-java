@@ -31,7 +31,7 @@ import org.theatime.calql.query.Conjunction;
 import org.theatime.calql.query.Order;
 import org.theatime.calql.query.Range;
 
-public class TestNaiveDateSourceStreamer {
+public class TestNaiveDateCandidateStreamer {
     @Test
     public void testFromEarliestToLatest() {
         assertEquals(
@@ -70,7 +70,7 @@ public class TestNaiveDateSourceStreamer {
                 Conjunction.of(EitherYear.of(1970)))) {
             assertEquals(
                     expected,
-                    NaiveDateSourceStreamer.of().sourceStreamFrom(conjunction, Order.FROM_EARLIEST_TO_LATEST, range).collect(Collectors.toList()));
+                    NaiveDateCandidateStreamer.of().streamCandidates(conjunction, Order.FROM_EARLIEST_TO_LATEST, range).collect(Collectors.toList()));
         }
     }
 
@@ -97,7 +97,7 @@ public class TestNaiveDateSourceStreamer {
         final Range<LocalDate> range = Range.atLeast(beforeMax);
         assertEquals(
                 List.of(beforeMax, LocalDate.MAX),
-                NaiveDateSourceStreamer.of().sourceStreamFrom(Conjunction.of(), Order.FROM_EARLIEST_TO_LATEST, range).limit(2).collect(Collectors.toList()));
+                NaiveDateCandidateStreamer.of().streamCandidates(Conjunction.of(), Order.FROM_EARLIEST_TO_LATEST, range).limit(2).collect(Collectors.toList()));
         assertThrows(DateTimeException.class, () -> datesIn(range, Order.FROM_EARLIEST_TO_LATEST));
     }
 
@@ -108,7 +108,7 @@ public class TestNaiveDateSourceStreamer {
         final Range<LocalDate> range = Range.atMost(afterMin);
         assertEquals(
                 List.of(afterMin, LocalDate.MIN),
-                NaiveDateSourceStreamer.of().sourceStreamFrom(Conjunction.of(), Order.FROM_LATEST_TO_EARLIEST, range).limit(2).collect(Collectors.toList()));
+                NaiveDateCandidateStreamer.of().streamCandidates(Conjunction.of(), Order.FROM_LATEST_TO_EARLIEST, range).limit(2).collect(Collectors.toList()));
         assertThrows(DateTimeException.class, () -> datesIn(range, Order.FROM_LATEST_TO_EARLIEST));
     }
 
@@ -119,23 +119,23 @@ public class TestNaiveDateSourceStreamer {
         for (final Order order : List.of(Order.FROM_EARLIEST_TO_LATEST, Order.FROM_LATEST_TO_EARLIEST)) {
             assertEquals(
                     expected,
-                    NaiveDateSourceStreamer.of().sourceStreamFrom(Conjunction.of(), order, range).sorted().collect(Collectors.toList()));
+                    NaiveDateCandidateStreamer.of().streamCandidates(Conjunction.of(), order, range).sorted().collect(Collectors.toList()));
         }
     }
 
     @Test
     public void testSortedCharacteristic() {
         final Conjunction<LocalDate> conjunction = Conjunction.of(EitherYear.of(2024));
-        final NaiveDateSourceStreamer streamer = NaiveDateSourceStreamer.of();
-        assertTrue(conjunction.streamBy(streamer, Order.FROM_EARLIEST_TO_LATEST).spliterator().hasCharacteristics(Spliterator.SORTED));
-        assertFalse(conjunction.streamBy(streamer, Order.FROM_LATEST_TO_EARLIEST).spliterator().hasCharacteristics(Spliterator.SORTED));
+        final NaiveDateCandidateStreamer candidateStreamer = NaiveDateCandidateStreamer.of();
+        assertTrue(conjunction.streamBy(candidateStreamer, Order.FROM_EARLIEST_TO_LATEST).spliterator().hasCharacteristics(Spliterator.SORTED));
+        assertFalse(conjunction.streamBy(candidateStreamer, Order.FROM_LATEST_TO_EARLIEST).spliterator().hasCharacteristics(Spliterator.SORTED));
     }
 
     @Test
     public void testUnboundedAtTheEndToStartFrom() {
         // It is applicable, but there is no date to start from.
         for (final Order order : List.of(Order.FROM_EARLIEST_TO_LATEST, Order.FROM_LATEST_TO_EARLIEST)) {
-            assertTrue(NaiveDateSourceStreamer.of().isApplicableTo(Conjunction.of(), order));
+            assertTrue(NaiveDateCandidateStreamer.of().isApplicableTo(Conjunction.of(), order));
             assertThrows(IllegalArgumentException.class, () -> datesIn(Range.whole(), order));
         }
         assertThrows(IllegalArgumentException.class, () -> datesIn(Range.atMost(LocalDate.of(2024, 1, 1)), Order.FROM_EARLIEST_TO_LATEST));
@@ -144,17 +144,17 @@ public class TestNaiveDateSourceStreamer {
 
     @Test
     public void testNull() {
-        final NaiveDateSourceStreamer streamer = NaiveDateSourceStreamer.of();
+        final NaiveDateCandidateStreamer candidateStreamer = NaiveDateCandidateStreamer.of();
         final Conjunction<LocalDate> conjunction = Conjunction.of(EitherYear.of(2024));
         final Range<LocalDate> range = conjunction.range();
-        assertThrows(NullPointerException.class, () -> streamer.sourceStreamFrom(null, Order.FROM_EARLIEST_TO_LATEST, range));
-        assertThrows(NullPointerException.class, () -> streamer.sourceStreamFrom(conjunction, null, range));
-        assertThrows(NullPointerException.class, () -> streamer.sourceStreamFrom(conjunction, Order.FROM_EARLIEST_TO_LATEST, null));
-        assertThrows(NullPointerException.class, () -> streamer.isApplicableTo(null, Order.FROM_EARLIEST_TO_LATEST));
-        assertThrows(NullPointerException.class, () -> streamer.isApplicableTo(conjunction, null));
+        assertThrows(NullPointerException.class, () -> candidateStreamer.streamCandidates(null, Order.FROM_EARLIEST_TO_LATEST, range));
+        assertThrows(NullPointerException.class, () -> candidateStreamer.streamCandidates(conjunction, null, range));
+        assertThrows(NullPointerException.class, () -> candidateStreamer.streamCandidates(conjunction, Order.FROM_EARLIEST_TO_LATEST, null));
+        assertThrows(NullPointerException.class, () -> candidateStreamer.isApplicableTo(null, Order.FROM_EARLIEST_TO_LATEST));
+        assertThrows(NullPointerException.class, () -> candidateStreamer.isApplicableTo(conjunction, null));
     }
 
     private static List<LocalDate> datesIn(final Range<LocalDate> range, final Order order) {
-        return NaiveDateSourceStreamer.of().sourceStreamFrom(Conjunction.of(), order, range).collect(Collectors.toList());
+        return NaiveDateCandidateStreamer.of().streamCandidates(Conjunction.of(), order, range).collect(Collectors.toList());
     }
 }

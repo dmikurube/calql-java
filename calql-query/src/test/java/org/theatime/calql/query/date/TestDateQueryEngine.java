@@ -34,6 +34,7 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.theatime.calql.query.And;
 import org.theatime.calql.query.Atom;
+import org.theatime.calql.query.CandidateStreamer;
 import org.theatime.calql.query.Conjunction;
 import org.theatime.calql.query.Formula;
 import org.theatime.calql.query.InvalidQueryException;
@@ -41,7 +42,6 @@ import org.theatime.calql.query.Not;
 import org.theatime.calql.query.Or;
 import org.theatime.calql.query.Order;
 import org.theatime.calql.query.Range;
-import org.theatime.calql.query.SourceStreamer;
 
 public class TestDateQueryEngine {
     @Test
@@ -199,11 +199,11 @@ public class TestDateQueryEngine {
 
     @Test
     public void testNoStartIsCheckedBeforeStreaming() {
-        final RecordingSourceStreamer recording = new RecordingSourceStreamer();
-        final DateQueryEngine engine = DateQueryEngine.builder().sourceStreamer(recording).build();
+        final RecordingCandidateStreamer recording = new RecordingCandidateStreamer();
+        final DateQueryEngine engine = DateQueryEngine.builder().candidateStreamer(recording).build();
         final DateQuery query = engine.where(BeforeYear.of(2024)).orderBy(Order.FROM_EARLIEST_TO_LATEST).limit(10);
         assertThrows(InvalidQueryException.class, query::stream);
-        // The start is checked before any streamer is called.
+        // The start is checked before calling CandidateStreamer.
         assertEquals(List.of(), recording.conjunctions);
     }
 
@@ -297,10 +297,10 @@ public class TestDateQueryEngine {
     }
 
     @Test
-    public void testSourceStreamer() {
-        final RecordingSourceStreamer recording = new RecordingSourceStreamer();
+    public void testCandidateStreamer() {
+        final RecordingCandidateStreamer recording = new RecordingCandidateStreamer();
         final DateQueryEngine.Builder builder = DateQueryEngine.builder();
-        assertSame(builder, builder.sourceStreamer(recording));
+        assertSame(builder, builder.candidateStreamer(recording));
         final DateQueryEngine engine = builder.build();
 
         final Atom<LocalDate> atom1 = EitherYear.of(2024);
@@ -314,8 +314,8 @@ public class TestDateQueryEngine {
     }
 
     @Test
-    public void testSourceStreamerNotApplicable() {
-        final DateQueryEngine engine = DateQueryEngine.builder().sourceStreamer(ExactDateSourceStreamer.of()).build();
+    public void testCandidateStreamerNotApplicable() {
+        final DateQueryEngine engine = DateQueryEngine.builder().candidateStreamer(ExactDateCandidateStreamer.of()).build();
         assertEquals(
                 List.of(LocalDate.of(2030, 1, 1)),
                 dates(engine, EitherDate.of(LocalDate.of(2030, 1, 1)), Order.FROM_EARLIEST_TO_LATEST, 10));
@@ -327,7 +327,7 @@ public class TestDateQueryEngine {
     public void testNulls() {
         final DateQueryEngine.Builder builder = DateQueryEngine.builder();
         assertThrows(NullPointerException.class, () -> builder.range(null));
-        assertThrows(NullPointerException.class, () -> builder.sourceStreamer(null));
+        assertThrows(NullPointerException.class, () -> builder.candidateStreamer(null));
         final DateQueryEngine engine = builder.build();
         assertThrows(NullPointerException.class, () -> engine.where(null));
         assertThrows(NullPointerException.class, () -> engine.where(EitherYear.of(2024)).orderBy(null));
@@ -337,8 +337,8 @@ public class TestDateQueryEngine {
     public void testRandomlyAgainstFullScan() {
         final Range<LocalDate> range = Range.between(LocalDate.of(2023, 11, 1), LocalDate.of(2025, 2, 28));
         final DateQueryEngine engine = DateQueryEngine.builder().range(range).build();
-        final List<LocalDate> all = NaiveDateSourceStreamer.of()
-                .sourceStreamFrom(Conjunction.of(), Order.FROM_EARLIEST_TO_LATEST, range).collect(Collectors.toList());
+        final List<LocalDate> all = NaiveDateCandidateStreamer.of()
+                .streamCandidates(Conjunction.of(), Order.FROM_EARLIEST_TO_LATEST, range).collect(Collectors.toList());
 
         final Random random = new Random(0L);
         for (int i = 0; i < 300; i++) {
@@ -421,12 +421,12 @@ public class TestDateQueryEngine {
         assertInstanceOf(DateTimeException.class, ex.getCause());
     }
 
-    // Records the conjunctions given to it, and streams the candidates from DefaultDateSourceStreamer.
-    private static class RecordingSourceStreamer implements SourceStreamer<LocalDate> {
+    // Records the conjunctions given to it, and streams the candidates from DefaultDateCandidateStreamer.
+    private static class RecordingCandidateStreamer implements CandidateStreamer<LocalDate> {
         @Override
-        public Stream<LocalDate> sourceStreamFrom(final Conjunction<LocalDate> conjunction, final Order order, final Range<LocalDate> range) {
+        public Stream<LocalDate> streamCandidates(final Conjunction<LocalDate> conjunction, final Order order, final Range<LocalDate> range) {
             this.conjunctions.add(conjunction);
-            return DefaultDateSourceStreamer.of().sourceStreamFrom(conjunction, order, range);
+            return DefaultDateCandidateStreamer.of().streamCandidates(conjunction, order, range);
         }
 
         @Override

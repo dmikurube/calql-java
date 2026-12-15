@@ -19,38 +19,38 @@ package org.theatime.calql.query.date;
 import java.time.LocalDate;
 import java.util.Objects;
 import java.util.stream.Stream;
+import org.theatime.calql.query.CandidateStreamer;
 import org.theatime.calql.query.Conjunction;
 import org.theatime.calql.query.Order;
 import org.theatime.calql.query.Range;
-import org.theatime.calql.query.SourceStreamer;
 
 /**
- * Chooses a {@link SourceStreamer} for each {@link Conjunction} of date atoms.
+ * Chooses a {@link CandidateStreamer} for each {@link Conjunction} of date atoms.
  */
-public final class DefaultDateSourceStreamer implements SourceStreamer<LocalDate> {
-    private DefaultDateSourceStreamer() {
-        this.exactDateStreamer = ExactDateSourceStreamer.of();
-        this.yearMonthDayStreamer = YearMonthDaySourceStreamer.of();
-        this.naiveStreamer = NaiveDateSourceStreamer.of();
+public final class DefaultDateCandidateStreamer implements CandidateStreamer<LocalDate> {
+    private DefaultDateCandidateStreamer() {
+        this.exactDateStreamer = ExactDateCandidateStreamer.of();
+        this.yearMonthDayStreamer = YearMonthDayCandidateStreamer.of();
+        this.naiveStreamer = NaiveDateCandidateStreamer.of();
     }
 
     /**
-     * Returns a new streamer that uses the first applicable implementation in the following order.
+     * Returns a new {@link DefaultDateCandidateStreamer} that uses the first applicable implementation in the following order.
      *
      * <ol>
-     * <li>{@link ExactDateSourceStreamer} for explicitly listed dates
-     * <li>{@link YearMonthDaySourceStreamer} for separately listed years, months, and days of the month
-     * <li>{@link NaiveDateSourceStreamer} for all other conjunctions
+     * <li>{@link ExactDateCandidateStreamer} for explicitly listed dates
+     * <li>{@link YearMonthDayCandidateStreamer} for separately listed years, months, and days of the month
+     * <li>{@link NaiveDateCandidateStreamer} for all other conjunctions
      * </ol>
      *
-     * @return a new streamer
+     * @return a new {@link DefaultDateCandidateStreamer}
      */
-    public static DefaultDateSourceStreamer of() {
-        return new DefaultDateSourceStreamer();
+    public static DefaultDateCandidateStreamer of() {
+        return new DefaultDateCandidateStreamer();
     }
 
     @Override
-    public Stream<LocalDate> sourceStreamFrom(
+    public Stream<LocalDate> streamCandidates(
             final Conjunction<LocalDate> conjunction,
             final Order order,
             final Range<LocalDate> range) {
@@ -59,15 +59,15 @@ public final class DefaultDateSourceStreamer implements SourceStreamer<LocalDate
         Objects.requireNonNull(range, "range");
 
         if (this.exactDateStreamer.isApplicableTo(conjunction, order)) {
-            return this.exactDateStreamer.sourceStreamFrom(conjunction, order, range);
+            return this.exactDateStreamer.streamCandidates(conjunction, order, range);
         }
 
         if (this.yearMonthDayStreamer.isApplicableTo(conjunction, order)) {
-            return this.yearMonthDayStreamer.sourceStreamFrom(conjunction, order, range);
+            return this.yearMonthDayStreamer.streamCandidates(conjunction, order, range);
         }
 
         // Last resort -- iterate all dates naively.
-        return this.naiveStreamer.sourceStreamFrom(conjunction, order, range);
+        return this.naiveStreamer.streamCandidates(conjunction, order, range);
     }
 
     @Override
@@ -80,9 +80,9 @@ public final class DefaultDateSourceStreamer implements SourceStreamer<LocalDate
         return true;
     }
 
-    private final ExactDateSourceStreamer exactDateStreamer;
+    private final ExactDateCandidateStreamer exactDateStreamer;
 
-    private final YearMonthDaySourceStreamer yearMonthDayStreamer;
+    private final YearMonthDayCandidateStreamer yearMonthDayStreamer;
 
-    private final NaiveDateSourceStreamer naiveStreamer;
+    private final NaiveDateCandidateStreamer naiveStreamer;
 }

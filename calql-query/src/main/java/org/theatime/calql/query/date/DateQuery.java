@@ -98,7 +98,7 @@ public final class DateQuery {
      * @throws InvalidQueryException  if the range of the dates to query has no date to start from in the order,
      *   such as {@code BeforeYear.of(2024)} from the earliest to the latest, without the lower end of the range of
      *   the engine
-     * @throws IllegalArgumentException  if the {@link org.theatime.calql.query.SourceStreamer} of the engine is not
+     * @throws IllegalArgumentException  if the {@link org.theatime.calql.query.CandidateStreamer} of the engine is not
      *   applicable to a conjunction of atoms in the formula
      */
     public Stream<LocalDate> stream() {
@@ -123,7 +123,7 @@ public final class DateQuery {
             }
         }
 
-        return this.optimizer.sourceStreamFrom(this.formula, this.order, this.range)
+        return this.optimizer.streamCandidates(this.formula, this.order, this.range)
                 .filter(this.formula)
                 .limit(this.limit);
     }

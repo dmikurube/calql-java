@@ -19,13 +19,13 @@ package org.theatime.calql.query.date;
 import java.time.DateTimeException;
 import java.time.LocalDate;
 import java.util.Objects;
+import org.theatime.calql.query.CandidateStreamer;
 import org.theatime.calql.query.DefaultQueryOptimizer;
 import org.theatime.calql.query.Formula;
 import org.theatime.calql.query.InvalidQueryException;
 import org.theatime.calql.query.NegationNormalFormula;
 import org.theatime.calql.query.Order;
 import org.theatime.calql.query.Range;
-import org.theatime.calql.query.SourceStreamer;
 
 /**
  * Queries the virtual table of dates for the dates that satisfy a formula.
@@ -46,8 +46,8 @@ import org.theatime.calql.query.SourceStreamer;
  * <p>The table has the dates unbounded in both directions. An engine can have a range of the dates to query,
  * which is unbounded at both ends by default. A query to an engine streams only the dates in the range of the engine.
  *
- * <p>The engine streams the candidates of the dates by {@link DefaultQueryOptimizer} with its {@link SourceStreamer},
- * and filters the candidates by the formula.
+ * <p>The engine uses {@link DefaultQueryOptimizer} with its {@link CandidateStreamer} to stream candidate dates.
+ * It filters the candidates by the formula.
  *
  * <p>An engine is immutable. Build an engine by {@link Builder}, which is mutable.
  */
@@ -104,7 +104,7 @@ public final class DateQueryEngine {
     public static final class Builder {
         private Builder() {
             this.range = Range.whole();
-            this.sourceStreamer = DefaultDateSourceStreamer.of();
+            this.candidateStreamer = DefaultDateCandidateStreamer.of();
         }
 
         /**
@@ -126,21 +126,21 @@ public final class DateQueryEngine {
         }
 
         /**
-         * Sets the streamer of the candidates for each conjunction of atoms in the formula of a query.
+         * Sets the {@link CandidateStreamer} for each conjunction of atoms in the formula of a query.
          *
-         * <p>{@code sourceStreamer} has to be applicable to any conjunction in any order, such as by falling back to
-         * {@link NaiveDateSourceStreamer}, as {@link DefaultDateSourceStreamer} does. Otherwise,
+         * <p>{@code candidateStreamer} has to be applicable to any conjunction in any order, such as by falling back to
+         * {@link NaiveDateCandidateStreamer}, as {@link DefaultDateCandidateStreamer} does. Otherwise,
          * {@link DateQuery#stream()} throws {@link IllegalArgumentException} for a query with a conjunction that
-         * {@code sourceStreamer} is not applicable to.
+         * {@code candidateStreamer} is not applicable to.
          *
-         * <p>It is {@link DefaultDateSourceStreamer} by default.
+         * <p>It is {@link DefaultDateCandidateStreamer} by default.
          *
-         * @param sourceStreamer  the streamer of the candidates for each conjunction, not null
+         * @param candidateStreamer  the {@link CandidateStreamer} for each conjunction, not null
          * @return this builder
-         * @throws NullPointerException  if {@code sourceStreamer} is null
+         * @throws NullPointerException  if {@code candidateStreamer} is null
          */
-        public Builder sourceStreamer(final SourceStreamer<LocalDate> sourceStreamer) {
-            this.sourceStreamer = Objects.requireNonNull(sourceStreamer, "sourceStreamer");
+        public Builder candidateStreamer(final CandidateStreamer<LocalDate> candidateStreamer) {
+            this.candidateStreamer = Objects.requireNonNull(candidateStreamer, "candidateStreamer");
             return this;
         }
 
@@ -152,12 +152,12 @@ public final class DateQueryEngine {
          * @return a new engine
          */
         public DateQueryEngine build() {
-            return new DateQueryEngine(this.range, DefaultQueryOptimizer.of(this.sourceStreamer));
+            return new DateQueryEngine(this.range, DefaultQueryOptimizer.of(this.candidateStreamer));
         }
 
         private Range<LocalDate> range;
 
-        private SourceStreamer<LocalDate> sourceStreamer;
+        private CandidateStreamer<LocalDate> candidateStreamer;
     }
 
     private final Range<LocalDate> range;

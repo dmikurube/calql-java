@@ -36,14 +36,14 @@ import org.theatime.calql.query.date.AfterYear;
 import org.theatime.calql.query.date.BeforeDayOfMonth;
 import org.theatime.calql.query.date.BeforeMonth;
 import org.theatime.calql.query.date.BeforeYear;
-import org.theatime.calql.query.date.DefaultDateSourceStreamer;
+import org.theatime.calql.query.date.DefaultDateCandidateStreamer;
 import org.theatime.calql.query.date.EitherDate;
 import org.theatime.calql.query.date.EitherDayOfMonth;
 import org.theatime.calql.query.date.EitherDayOfWeek;
 import org.theatime.calql.query.date.EitherMonth;
 import org.theatime.calql.query.date.EitherYear;
-import org.theatime.calql.query.date.ExactDateSourceStreamer;
-import org.theatime.calql.query.date.NaiveDateSourceStreamer;
+import org.theatime.calql.query.date.ExactDateCandidateStreamer;
+import org.theatime.calql.query.date.NaiveDateCandidateStreamer;
 import org.theatime.calql.query.date.NeitherDate;
 import org.theatime.calql.query.date.NeitherDayOfMonth;
 
@@ -61,8 +61,8 @@ public class TestDefaultQueryOptimizer {
         expected.add(LocalDate.of(2030, 1, 1));
         assertEquals(expected, candidates(formula, Order.FROM_EARLIEST_TO_LATEST, range));
 
-        final RecordingSourceStreamer recording = new RecordingSourceStreamer();
-        DefaultQueryOptimizer.of(recording).sourceStreamFrom(formula, Order.FROM_EARLIEST_TO_LATEST, range);
+        final RecordingCandidateStreamer recording = new RecordingCandidateStreamer();
+        DefaultQueryOptimizer.of(recording).streamCandidates(formula, Order.FROM_EARLIEST_TO_LATEST, range);
         assertEquals(
                 List.of(
                         Map.entry(
@@ -79,8 +79,8 @@ public class TestDefaultQueryOptimizer {
         // Formula#and() nests "and"s, such as "(year = 2024 AND month = 9) AND day_of_month = 29".
         final NegationNormalFormula<LocalDate> formula =
                 EitherYear.of(2024).and(EitherMonth.of(9)).and(EitherDayOfMonth.of(29)).toNegationNormalForm();
-        final RecordingSourceStreamer recording = new RecordingSourceStreamer();
-        DefaultQueryOptimizer.of(recording).sourceStreamFrom(formula, Order.FROM_EARLIEST_TO_LATEST, Range.whole());
+        final RecordingCandidateStreamer recording = new RecordingCandidateStreamer();
+        DefaultQueryOptimizer.of(recording).streamCandidates(formula, Order.FROM_EARLIEST_TO_LATEST, Range.whole());
         assertEquals(
                 List.of(Map.entry(
                         Conjunction.of(EitherYear.of(2024), EitherMonth.of(9), EitherDayOfMonth.of(29)),
@@ -93,8 +93,8 @@ public class TestDefaultQueryOptimizer {
         // Formula#or() nests "or"s, such as "(year = 2024 OR year = 2026) OR year = 2028".
         final NegationNormalFormula<LocalDate> formula =
                 EitherYear.of(2024).or(EitherYear.of(2026)).or(EitherYear.of(2028)).toNegationNormalForm();
-        final RecordingSourceStreamer recording = new RecordingSourceStreamer();
-        DefaultQueryOptimizer.of(recording).sourceStreamFrom(formula, Order.FROM_EARLIEST_TO_LATEST, Range.whole());
+        final RecordingCandidateStreamer recording = new RecordingCandidateStreamer();
+        DefaultQueryOptimizer.of(recording).streamCandidates(formula, Order.FROM_EARLIEST_TO_LATEST, Range.whole());
         assertEquals(
                 List.of(
                         Map.entry(Conjunction.of(EitherYear.of(2024)), yearOf(2024)),
@@ -108,8 +108,8 @@ public class TestDefaultQueryOptimizer {
         // The "or" in the "and" is left to filtering afterwards, but its range narrows down the range to stream.
         final NegationNormalFormula<LocalDate> formula =
                 EitherDayOfMonth.of(20).and(EitherYear.of(2024).or(EitherYear.of(2025))).toNegationNormalForm();
-        final RecordingSourceStreamer recording = new RecordingSourceStreamer();
-        DefaultQueryOptimizer.of(recording).sourceStreamFrom(formula, Order.FROM_EARLIEST_TO_LATEST, Range.whole());
+        final RecordingCandidateStreamer recording = new RecordingCandidateStreamer();
+        DefaultQueryOptimizer.of(recording).streamCandidates(formula, Order.FROM_EARLIEST_TO_LATEST, Range.whole());
         assertEquals(
                 List.of(Map.entry(
                         Conjunction.of(EitherDayOfMonth.of(20)),
@@ -121,8 +121,8 @@ public class TestDefaultQueryOptimizer {
     public void testOperandsOutOfTheRangeAreNotStreamed() {
         final NegationNormalFormula<LocalDate> formula =
                 EitherYear.of(2024).or(EitherYear.of(2030)).toNegationNormalForm();
-        final RecordingSourceStreamer recording = new RecordingSourceStreamer();
-        DefaultQueryOptimizer.of(recording).sourceStreamFrom(
+        final RecordingCandidateStreamer recording = new RecordingCandidateStreamer();
+        DefaultQueryOptimizer.of(recording).streamCandidates(
                 formula, Order.FROM_EARLIEST_TO_LATEST, Range.atLeast(LocalDate.of(2025, 1, 1)));
         assertEquals(List.of(Map.entry(Conjunction.of(EitherYear.of(2030)), yearOf(2030))), recording.calls);
     }
@@ -163,13 +163,13 @@ public class TestDefaultQueryOptimizer {
                         LocalDate.of(2026, 12, 31),
                         LocalDate.of(2027, 12, 31),
                         LocalDate.of(2028, 2, 29)),
-                DefaultQueryOptimizer.of(DefaultDateSourceStreamer.of())
-                        .sourceStreamFrom(formula, Order.FROM_EARLIEST_TO_LATEST, Range.atLeast(LocalDate.of(2024, 1, 1)))
+                DefaultQueryOptimizer.of(DefaultDateCandidateStreamer.of())
+                        .streamCandidates(formula, Order.FROM_EARLIEST_TO_LATEST, Range.atLeast(LocalDate.of(2024, 1, 1)))
                         .filter(formula).limit(6).collect(Collectors.toList()));
         assertEquals(
                 List.of(LocalDate.of(2023, 12, 31), LocalDate.of(2022, 12, 31), LocalDate.of(2021, 12, 31), LocalDate.of(2020, 12, 31)),
-                DefaultQueryOptimizer.of(DefaultDateSourceStreamer.of())
-                        .sourceStreamFrom(formula, Order.FROM_LATEST_TO_EARLIEST, Range.atMost(LocalDate.of(2024, 1, 1)))
+                DefaultQueryOptimizer.of(DefaultDateCandidateStreamer.of())
+                        .streamCandidates(formula, Order.FROM_LATEST_TO_EARLIEST, Range.atMost(LocalDate.of(2024, 1, 1)))
                         .filter(formula).limit(4).collect(Collectors.toList()));
     }
 
@@ -195,20 +195,20 @@ public class TestDefaultQueryOptimizer {
 
     @Test
     public void testNotApplicable() {
-        final DefaultQueryOptimizer<LocalDate> optimizer = DefaultQueryOptimizer.of(ExactDateSourceStreamer.of());
+        final DefaultQueryOptimizer<LocalDate> optimizer = DefaultQueryOptimizer.of(ExactDateCandidateStreamer.of());
         assertEquals(
                 List.of(LocalDate.of(2024, 2, 29)),
-                optimizer.sourceStreamFrom(EitherDate.of(2024, 2, 29), Order.FROM_EARLIEST_TO_LATEST, Range.whole())
+                optimizer.streamCandidates(EitherDate.of(2024, 2, 29), Order.FROM_EARLIEST_TO_LATEST, Range.whole())
                         .collect(Collectors.toList()));
         assertThrows(
                 IllegalArgumentException.class,
-                () -> optimizer.sourceStreamFrom(
+                () -> optimizer.streamCandidates(
                         EitherDate.of(2024, 2, 29).or(EitherYear.of(2024)).toNegationNormalForm(),
                         Order.FROM_EARLIEST_TO_LATEST,
                         Range.whole()));
 
-        // The optimizer does not call a streamer that is not applicable, even if the streamer would not reject the call.
-        final RecordingSourceStreamer notApplicable = new RecordingSourceStreamer() {
+        // The optimizer checks applicability even if CandidateStreamer would accept the call.
+        final RecordingCandidateStreamer notApplicable = new RecordingCandidateStreamer() {
             @Override
             public boolean isApplicableTo(final Conjunction<LocalDate> conjunction, final Order order) {
                 return false;
@@ -216,25 +216,25 @@ public class TestDefaultQueryOptimizer {
         };
         assertThrows(
                 IllegalArgumentException.class,
-                () -> DefaultQueryOptimizer.of(notApplicable).sourceStreamFrom(
+                () -> DefaultQueryOptimizer.of(notApplicable).streamCandidates(
                         EitherYear.of(2024), Order.FROM_EARLIEST_TO_LATEST, Range.whole()));
         assertEquals(List.of(), notApplicable.calls);
     }
 
     @Test
     public void testNulls() {
-        final DefaultQueryOptimizer<LocalDate> optimizer = DefaultQueryOptimizer.of(DefaultDateSourceStreamer.of());
+        final DefaultQueryOptimizer<LocalDate> optimizer = DefaultQueryOptimizer.of(DefaultDateCandidateStreamer.of());
         assertThrows(NullPointerException.class, () -> DefaultQueryOptimizer.<LocalDate>of(null));
-        assertThrows(NullPointerException.class, () -> optimizer.sourceStreamFrom(null, Order.FROM_EARLIEST_TO_LATEST, Range.whole()));
-        assertThrows(NullPointerException.class, () -> optimizer.sourceStreamFrom(EitherYear.of(2024), null, Range.whole()));
-        assertThrows(NullPointerException.class, () -> optimizer.sourceStreamFrom(EitherYear.of(2024), Order.FROM_EARLIEST_TO_LATEST, null));
+        assertThrows(NullPointerException.class, () -> optimizer.streamCandidates(null, Order.FROM_EARLIEST_TO_LATEST, Range.whole()));
+        assertThrows(NullPointerException.class, () -> optimizer.streamCandidates(EitherYear.of(2024), null, Range.whole()));
+        assertThrows(NullPointerException.class, () -> optimizer.streamCandidates(EitherYear.of(2024), Order.FROM_EARLIEST_TO_LATEST, null));
     }
 
     @Test
     public void testRandomlyAgainstFullScan() {
         final Range<LocalDate> range = Range.between(LocalDate.of(2023, 11, 1), LocalDate.of(2025, 2, 28));
-        final List<LocalDate> all = NaiveDateSourceStreamer.of()
-                .sourceStreamFrom(Conjunction.of(), Order.FROM_EARLIEST_TO_LATEST, range).collect(Collectors.toList());
+        final List<LocalDate> all = NaiveDateCandidateStreamer.of()
+                .streamCandidates(Conjunction.of(), Order.FROM_EARLIEST_TO_LATEST, range).collect(Collectors.toList());
 
         final Random random = new Random(0L);
         for (int i = 0; i < 500; i++) {
@@ -303,8 +303,8 @@ public class TestDefaultQueryOptimizer {
     }
 
     private static List<LocalDate> candidates(final NegationNormalFormula<LocalDate> formula, final Order order, final Range<LocalDate> range) {
-        return DefaultQueryOptimizer.of(DefaultDateSourceStreamer.of())
-                .sourceStreamFrom(formula, order, range).collect(Collectors.toList());
+        return DefaultQueryOptimizer.of(DefaultDateCandidateStreamer.of())
+                .streamCandidates(formula, order, range).collect(Collectors.toList());
     }
 
     private static Range<LocalDate> yearOf(final int year) {
@@ -312,20 +312,20 @@ public class TestDefaultQueryOptimizer {
     }
 
     private static void assertNoStart(final NegationNormalFormula<LocalDate> formula, final Order order, final Range<LocalDate> range) {
-        final RecordingSourceStreamer recording = new RecordingSourceStreamer();
+        final RecordingCandidateStreamer recording = new RecordingCandidateStreamer();
         assertThrows(
                 IllegalArgumentException.class,
-                () -> DefaultQueryOptimizer.of(recording).sourceStreamFrom(formula, order, range));
-        // The start is checked before any streamer is called.
+                () -> DefaultQueryOptimizer.of(recording).streamCandidates(formula, order, range));
+        // The start is checked before calling CandidateStreamer.
         assertEquals(List.of(), recording.calls);
     }
 
-    // Records the conjunctions and the ranges given to it, and streams the candidates from DefaultDateSourceStreamer.
-    private static class RecordingSourceStreamer implements SourceStreamer<LocalDate> {
+    // Records the conjunctions and the ranges given to it, and streams the candidates from DefaultDateCandidateStreamer.
+    private static class RecordingCandidateStreamer implements CandidateStreamer<LocalDate> {
         @Override
-        public Stream<LocalDate> sourceStreamFrom(final Conjunction<LocalDate> conjunction, final Order order, final Range<LocalDate> range) {
+        public Stream<LocalDate> streamCandidates(final Conjunction<LocalDate> conjunction, final Order order, final Range<LocalDate> range) {
             this.calls.add(Map.entry(conjunction, range));
-            return DefaultDateSourceStreamer.of().sourceStreamFrom(conjunction, order, range);
+            return DefaultDateCandidateStreamer.of().streamCandidates(conjunction, order, range);
         }
 
         @Override

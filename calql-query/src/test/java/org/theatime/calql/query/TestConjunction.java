@@ -174,9 +174,9 @@ public class TestConjunction {
     public void testStreamByPassesItsRange() {
         final Conjunction<LocalDate> conjunction = Conjunction.of(EitherYear.of(2024), EitherMonth.of(2));
         final ArrayList<Range<LocalDate>> ranges = new ArrayList<>();
-        final SourceStreamer<LocalDate> streamer = new SourceStreamer<>() {
+        final CandidateStreamer<LocalDate> candidateStreamer = new CandidateStreamer<>() {
             @Override
-            public Stream<LocalDate> sourceStreamFrom(final Conjunction<LocalDate> conjunction, final Order order, final Range<LocalDate> range) {
+            public Stream<LocalDate> streamCandidates(final Conjunction<LocalDate> conjunction, final Order order, final Range<LocalDate> range) {
                 ranges.add(range);
                 return Stream.of(LocalDate.of(2024, 1, 31), LocalDate.of(2024, 2, 1));
             }
@@ -188,7 +188,7 @@ public class TestConjunction {
         };
         assertEquals(
                 List.of(LocalDate.of(2024, 2, 1)),
-                conjunction.streamBy(streamer, Order.FROM_EARLIEST_TO_LATEST).collect(Collectors.toList()));
+                conjunction.streamBy(candidateStreamer, Order.FROM_EARLIEST_TO_LATEST).collect(Collectors.toList()));
         assertEquals(List.of(Range.between(LocalDate.of(2024, 1, 1), LocalDate.of(2024, 12, 31))), ranges);
     }
 

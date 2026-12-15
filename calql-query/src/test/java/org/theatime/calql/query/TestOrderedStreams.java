@@ -36,7 +36,7 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.theatime.calql.query.date.EitherMonth;
-import org.theatime.calql.query.date.NaiveDateSourceStreamer;
+import org.theatime.calql.query.date.NaiveDateCandidateStreamer;
 
 public class TestOrderedStreams {
     @Test
@@ -236,7 +236,7 @@ public class TestOrderedStreams {
     }
 
     private static Stream<LocalDate> datesFrom(final LocalDate date) {
-        return NaiveDateSourceStreamer.of().sourceStreamFrom(
+        return NaiveDateCandidateStreamer.of().streamCandidates(
                 Conjunction.of(EitherMonth.of(12)), Order.FROM_EARLIEST_TO_LATEST, Range.atLeast(date));
     }
 }

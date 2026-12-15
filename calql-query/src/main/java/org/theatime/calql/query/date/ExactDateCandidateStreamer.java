@@ -21,30 +21,30 @@ import java.util.Objects;
 import java.util.TreeSet;
 import java.util.stream.Stream;
 import org.theatime.calql.query.Atom;
+import org.theatime.calql.query.CandidateStreamer;
 import org.theatime.calql.query.Conjunction;
 import org.theatime.calql.query.Order;
 import org.theatime.calql.query.Range;
-import org.theatime.calql.query.SourceStreamer;
 
 /**
  * Generates an "optimized" stream of dates, estimated from {@link Conjunction} that includes {@link EitherDate}.
  */
-public final class ExactDateSourceStreamer implements SourceStreamer<LocalDate> {
-    private ExactDateSourceStreamer() {
+public final class ExactDateCandidateStreamer implements CandidateStreamer<LocalDate> {
+    private ExactDateCandidateStreamer() {
     }
 
     /**
-     * Returns a new streamer, which streams only the dates of {@link EitherDate} in a conjunction,
+     * Returns a new {@link ExactDateCandidateStreamer}, which streams only the dates of {@link EitherDate} in a conjunction,
      * within the given range.
      *
-     * @return a new streamer
+     * @return a new {@link ExactDateCandidateStreamer}
      */
-    public static ExactDateSourceStreamer of() {
-        return new ExactDateSourceStreamer();
+    public static ExactDateCandidateStreamer of() {
+        return new ExactDateCandidateStreamer();
     }
 
     @Override
-    public Stream<LocalDate> sourceStreamFrom(
+    public Stream<LocalDate> streamCandidates(
             final Conjunction<LocalDate> conjunction,
             final Order order,
             final Range<LocalDate> range) {

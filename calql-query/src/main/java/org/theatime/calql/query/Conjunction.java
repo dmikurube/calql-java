@@ -127,25 +127,23 @@ public final class Conjunction<T extends Comparable<? super T>> extends Abstract
     /**
      * Streams the values that satisfy this conjunction, in {@code order}.
      *
-     * <p>This method is intended for trying out and testing {@link SourceStreamer} implementations.
+     * <p>This method is intended for trying out and testing {@link CandidateStreamer} implementations.
      * It may change or be removed in a future release without preserving backward compatibility.
      *
-     * <p>It streams the candidates of the values in {@link #range()} from {@code sourceStreamer},
+     * <p>It streams candidate values in {@link #range()} from {@code candidateStreamer},
      * and filters them by this conjunction.
-     * The result is correct as long as {@code sourceStreamer} does not miss any values that satisfy this conjunction.
+     * The result is correct as long as {@code candidateStreamer} does not miss any values that satisfy this conjunction.
      *
-     * @param sourceStreamer  the streamer of the candidates of the values, not null
+     * @param candidateStreamer  the {@link CandidateStreamer} for this conjunction, not null
      * @param order  the order of the values to stream, not null
      * @return the values that satisfy this conjunction, in {@code order}
-     * @throws IllegalArgumentException  if {@code sourceStreamer} rejects this conjunction, {@link #range()},
+     * @throws IllegalArgumentException  if {@code candidateStreamer} rejects this conjunction, {@link #range()},
      *   or {@code order}
      */
     public Stream<T> streamBy(
-            final SourceStreamer<T> sourceStreamer,
+            final CandidateStreamer<T> candidateStreamer,
             final Order order) {
-        // Generate the efficient "source" stream based on Conjunction (this, itself) -- sourceStreamFrom(this)
-        // Finalize the "source" stream with filtering by Conjunction (this, itself) -- filter(this)
-        return sourceStreamer.sourceStreamFrom(this, order, this.range).filter(this);
+        return candidateStreamer.streamCandidates(this, order, this.range).filter(this);
     }
 
     /**
@@ -198,7 +196,7 @@ public final class Conjunction<T extends Comparable<? super T>> extends Abstract
     // Conjunction does not override Predicate#negate() on purpose, unlike Formula#negate().
     // Its negate() now returns a Predicate that is neither a conjunction nor a formula.
     //
-    // A conjunction is a term of a DNF for SourceStreamer to read,
+    // A conjunction is a term of a DNF for CandidateStreamer to read,
     // and formulae are built and negated with Formula and Atom, so that negating a conjunction is rarely needed.
     //
     // If it is needed, negate() would be overridden like below, as NOT (a1 AND a2) is (NOT a1) OR (NOT a2),

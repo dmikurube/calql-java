@@ -60,7 +60,7 @@ final class OrderedStreams {
         if (order == Order.FROM_EARLIEST_TO_LATEST) {
             comparator = Comparator.<T>naturalOrder();
             // Spliterator.SORTED is set only in the "natural" order, as java.util.stream.Stream makes use of SORTED only
-            // in the "natural" order. See the comment in NaiveDateSourceStreamer for the details.
+            // in the "natural" order. See the comment in NaiveDateCandidateStreamer for the details.
             characteristics |= Spliterator.SORTED;
         } else if (order == Order.FROM_LATEST_TO_EARLIEST) {
             comparator = Comparator.<T>reverseOrder();

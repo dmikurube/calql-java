@@ -29,11 +29,11 @@ import org.theatime.calql.query.Conjunction;
 import org.theatime.calql.query.Order;
 import org.theatime.calql.query.Range;
 
-public class TestDefaultDateSourceStreamer {
+public class TestDefaultDateCandidateStreamer {
     @Test
     public void testSimple() {
         final Stream<LocalDate> stream = Conjunction.of(AfterYear.orEqualTo(1970))
-                .streamBy(DefaultDateSourceStreamer.of(), Order.FROM_EARLIEST_TO_LATEST);
+                .streamBy(DefaultDateCandidateStreamer.of(), Order.FROM_EARLIEST_TO_LATEST);
 
         final ArrayList<LocalDate> expected = new ArrayList<>();
         for (int i = 0; i < 100; i++) {
@@ -45,7 +45,7 @@ public class TestDefaultDateSourceStreamer {
     @Test
     public void testEveryTenth() {
         final Stream<LocalDate> stream = Conjunction.of(AfterYear.orEqualTo(1970), EitherDayOfMonth.of(10))
-                .streamBy(DefaultDateSourceStreamer.of(), Order.FROM_EARLIEST_TO_LATEST);
+                .streamBy(DefaultDateCandidateStreamer.of(), Order.FROM_EARLIEST_TO_LATEST);
 
         final ArrayList<LocalDate> expected = new ArrayList<>();
         for (int i = 0; i < 100; i++) {
@@ -60,7 +60,7 @@ public class TestDefaultDateSourceStreamer {
                     LocalDate.of(1972, 2, 27),
                     LocalDate.of(1973, 1, 18),
                     LocalDate.of(1974, 10, 8)))
-                .streamBy(DefaultDateSourceStreamer.of(), Order.FROM_EARLIEST_TO_LATEST);
+                .streamBy(DefaultDateCandidateStreamer.of(), Order.FROM_EARLIEST_TO_LATEST);
 
         final ArrayList<LocalDate> expected = new ArrayList<>();
         expected.add(LocalDate.of(1972, 2, 27));
@@ -75,7 +75,7 @@ public class TestDefaultDateSourceStreamer {
                     LocalDate.of(1972, 2, 27),
                     LocalDate.of(1973, 1, 18),
                     LocalDate.of(1974, 10, 8)))
-                .streamBy(DefaultDateSourceStreamer.of(), Order.FROM_LATEST_TO_EARLIEST);
+                .streamBy(DefaultDateCandidateStreamer.of(), Order.FROM_LATEST_TO_EARLIEST);
 
         final ArrayList<LocalDate> expected = new ArrayList<>();
         expected.add(LocalDate.of(1974, 10, 8));
@@ -87,7 +87,7 @@ public class TestDefaultDateSourceStreamer {
     @Test
     public void testExceptDate() {
         final Stream<LocalDate> stream = Conjunction.of(AfterYear.orEqualTo(1970), NeitherDate.of(1970, 1, 3))
-                .streamBy(DefaultDateSourceStreamer.of(), Order.FROM_EARLIEST_TO_LATEST);
+                .streamBy(DefaultDateCandidateStreamer.of(), Order.FROM_EARLIEST_TO_LATEST);
 
         final ArrayList<LocalDate> expected = new ArrayList<>();
         expected.add(LocalDate.of(1970, 1, 1));
@@ -100,7 +100,7 @@ public class TestDefaultDateSourceStreamer {
     @Test
     public void testExceptYear() {
         final Stream<LocalDate> stream = Conjunction.of(AfterYear.orEqualTo(1970), NeitherYear.of(1970), EitherDayOfMonth.of(1))
-                .streamBy(DefaultDateSourceStreamer.of(), Order.FROM_EARLIEST_TO_LATEST);
+                .streamBy(DefaultDateCandidateStreamer.of(), Order.FROM_EARLIEST_TO_LATEST);
 
         final ArrayList<LocalDate> expected = new ArrayList<>();
         for (int i = 0; i < 24; i++) {
@@ -112,7 +112,7 @@ public class TestDefaultDateSourceStreamer {
     @Test
     public void testMultipleYears() {
         final Stream<LocalDate> stream = Conjunction.of(EitherYear.of(1970, 1972), EitherMonth.of(2), EitherDayOfMonth.of(29))
-                .streamBy(DefaultDateSourceStreamer.of(), Order.FROM_EARLIEST_TO_LATEST);
+                .streamBy(DefaultDateCandidateStreamer.of(), Order.FROM_EARLIEST_TO_LATEST);
 
         final ArrayList<LocalDate> expected = new ArrayList<>();
         expected.add(LocalDate.of(1972, 2, 29));
@@ -121,20 +121,20 @@ public class TestDefaultDateSourceStreamer {
 
     @Test
     public void testYearMonthDayAndExactDate() {
-        final DefaultDateSourceStreamer streamer = DefaultDateSourceStreamer.of();
+        final DefaultDateCandidateStreamer candidateStreamer = DefaultDateCandidateStreamer.of();
         final Conjunction<LocalDate> conjunction = Conjunction.of(
                 EitherYear.of(2023, 2024), EitherMonth.of(2), EitherDayOfMonth.of(28, 29));
         final LocalDate leapDay = LocalDate.of(2024, 2, 29);
         assertEquals(
                 List.of(leapDay, LocalDate.of(2024, 2, 28), LocalDate.of(2023, 2, 28)),
-                streamer.sourceStreamFrom(conjunction, Order.FROM_LATEST_TO_EARLIEST, conjunction.range())
+                candidateStreamer.streamCandidates(conjunction, Order.FROM_LATEST_TO_EARLIEST, conjunction.range())
                         .collect(Collectors.toList()));
 
         // EitherDate takes precedence even when the other three columns are all specified.
         final Conjunction<LocalDate> withDates = conjunction.with(EitherDate.of(LocalDate.of(2023, 2, 28), leapDay));
         assertEquals(
                 List.of(LocalDate.of(2023, 2, 28), leapDay),
-                streamer.sourceStreamFrom(withDates, Order.FROM_EARLIEST_TO_LATEST, withDates.range())
+                candidateStreamer.streamCandidates(withDates, Order.FROM_EARLIEST_TO_LATEST, withDates.range())
                         .collect(Collectors.toList()));
     }
 
@@ -144,13 +144,13 @@ public class TestDefaultDateSourceStreamer {
         final Range<LocalDate> range = Range.between(LocalDate.of(1972, 2, 28), LocalDate.of(1972, 3, 1));
         assertEquals(
                 List.of(LocalDate.of(1972, 2, 28), LocalDate.of(1972, 2, 29), LocalDate.of(1972, 3, 1)),
-                DefaultDateSourceStreamer.of()
-                        .sourceStreamFrom(Conjunction.of(EitherMonth.of(2)), Order.FROM_EARLIEST_TO_LATEST, range)
+                DefaultDateCandidateStreamer.of()
+                        .streamCandidates(Conjunction.of(EitherMonth.of(2)), Order.FROM_EARLIEST_TO_LATEST, range)
                         .collect(Collectors.toList()));
         assertEquals(
                 List.of(LocalDate.of(1972, 2, 29)),
-                DefaultDateSourceStreamer.of()
-                        .sourceStreamFrom(
+                DefaultDateCandidateStreamer.of()
+                        .streamCandidates(
                                 Conjunction.of(EitherDate.of(LocalDate.of(1972, 2, 27), LocalDate.of(1972, 2, 29), LocalDate.of(1973, 1, 18))),
                                 Order.FROM_EARLIEST_TO_LATEST,
                                 range)
@@ -162,22 +162,22 @@ public class TestDefaultDateSourceStreamer {
         for (final Conjunction<LocalDate> conjunction : List.of(Conjunction.of(EitherMonth.of(2)), Conjunction.of(EitherDate.of(1972, 2, 29)))) {
             assertEquals(
                     List.of(),
-                    DefaultDateSourceStreamer.of()
-                            .sourceStreamFrom(conjunction, Order.FROM_EARLIEST_TO_LATEST, Range.empty())
+                    DefaultDateCandidateStreamer.of()
+                            .streamCandidates(conjunction, Order.FROM_EARLIEST_TO_LATEST, Range.empty())
                             .collect(Collectors.toList()));
         }
     }
 
     @Test
     public void testNull() {
-        final DefaultDateSourceStreamer streamer = DefaultDateSourceStreamer.of();
+        final DefaultDateCandidateStreamer candidateStreamer = DefaultDateCandidateStreamer.of();
         final Conjunction<LocalDate> conjunction = Conjunction.of(EitherYear.of(1970));
         final Range<LocalDate> range = conjunction.range();
-        assertThrows(NullPointerException.class, () -> streamer.sourceStreamFrom(null, Order.FROM_EARLIEST_TO_LATEST, range));
-        assertThrows(NullPointerException.class, () -> streamer.sourceStreamFrom(conjunction, null, range));
-        assertThrows(NullPointerException.class, () -> streamer.sourceStreamFrom(conjunction, Order.FROM_EARLIEST_TO_LATEST, null));
-        assertThrows(NullPointerException.class, () -> streamer.isApplicableTo(null, Order.FROM_EARLIEST_TO_LATEST));
-        assertThrows(NullPointerException.class, () -> streamer.isApplicableTo(conjunction, null));
+        assertThrows(NullPointerException.class, () -> candidateStreamer.streamCandidates(null, Order.FROM_EARLIEST_TO_LATEST, range));
+        assertThrows(NullPointerException.class, () -> candidateStreamer.streamCandidates(conjunction, null, range));
+        assertThrows(NullPointerException.class, () -> candidateStreamer.streamCandidates(conjunction, Order.FROM_EARLIEST_TO_LATEST, null));
+        assertThrows(NullPointerException.class, () -> candidateStreamer.isApplicableTo(null, Order.FROM_EARLIEST_TO_LATEST));
+        assertThrows(NullPointerException.class, () -> candidateStreamer.isApplicableTo(conjunction, null));
     }
 
     private static void assertDateStream(final List<LocalDate> expected, final Stream<LocalDate> actual) {

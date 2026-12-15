@@ -30,10 +30,10 @@ import java.util.TreeSet;
 import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
 import org.theatime.calql.query.Atom;
+import org.theatime.calql.query.CandidateStreamer;
 import org.theatime.calql.query.Conjunction;
 import org.theatime.calql.query.Order;
 import org.theatime.calql.query.Range;
-import org.theatime.calql.query.SourceStreamer;
 
 /**
  * Streams dates specified by {@link EitherYear}, {@link EitherMonth}, and {@link EitherDayOfMonth} together.
@@ -44,17 +44,17 @@ import org.theatime.calql.query.SourceStreamer;
  * <p>All three kinds of atoms must be present in the conjunction. For each column, only values common to
  * all such atoms are used. Other atoms, such as {@link EitherDayOfWeek}, are left to the caller to filter.
  */
-public final class YearMonthDaySourceStreamer implements SourceStreamer<LocalDate> {
-    private YearMonthDaySourceStreamer() {
+public final class YearMonthDayCandidateStreamer implements CandidateStreamer<LocalDate> {
+    private YearMonthDayCandidateStreamer() {
     }
 
     /**
-     * Returns a new streamer that combines the given years, months, and days of the month as dates are requested.
+     * Returns a new {@link YearMonthDayCandidateStreamer} that combines the given years, months, and days of the month as dates are requested.
      *
-     * @return a new streamer
+     * @return a new {@link YearMonthDayCandidateStreamer}
      */
-    public static YearMonthDaySourceStreamer of() {
-        return new YearMonthDaySourceStreamer();
+    public static YearMonthDayCandidateStreamer of() {
+        return new YearMonthDayCandidateStreamer();
     }
 
     @Override
@@ -81,7 +81,7 @@ public final class YearMonthDaySourceStreamer implements SourceStreamer<LocalDat
     }
 
     @Override
-    public Stream<LocalDate> sourceStreamFrom(
+    public Stream<LocalDate> streamCandidates(
             final Conjunction<LocalDate> conjunction,
             final Order order,
             final Range<LocalDate> range) {

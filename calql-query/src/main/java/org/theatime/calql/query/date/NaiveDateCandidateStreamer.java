@@ -25,10 +25,10 @@ import java.util.Spliterator;
 import java.util.Spliterators;
 import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
+import org.theatime.calql.query.CandidateStreamer;
 import org.theatime.calql.query.Conjunction;
 import org.theatime.calql.query.Order;
 import org.theatime.calql.query.Range;
-import org.theatime.calql.query.SourceStreamer;
 
 /**
  * Generates a naive stream of all dates.
@@ -36,21 +36,21 @@ import org.theatime.calql.query.SourceStreamer;
  * <p>If the range is unbounded in the direction of the order, the stream continues to {@link LocalDate#MAX} or
  * {@link LocalDate#MIN}, and fails with {@link java.time.DateTimeException} when going beyond that date.
  */
-public final class NaiveDateSourceStreamer implements SourceStreamer<LocalDate> {
-    private NaiveDateSourceStreamer() {
+public final class NaiveDateCandidateStreamer implements CandidateStreamer<LocalDate> {
+    private NaiveDateCandidateStreamer() {
     }
 
     /**
-     * Returns a new streamer, which streams all the dates in the given range, one by one.
+     * Returns a new {@link NaiveDateCandidateStreamer}, which streams all the dates in the given range, one by one.
      *
-     * @return a new streamer
+     * @return a new {@link NaiveDateCandidateStreamer}
      */
-    public static NaiveDateSourceStreamer of() {
-        return new NaiveDateSourceStreamer();
+    public static NaiveDateCandidateStreamer of() {
+        return new NaiveDateCandidateStreamer();
     }
 
     @Override
-    public Stream<LocalDate> sourceStreamFrom(
+    public Stream<LocalDate> streamCandidates(
             final Conjunction<LocalDate> conjunction,
             final Order order,
             final Range<LocalDate> range) {

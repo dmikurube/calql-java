@@ -23,14 +23,14 @@ import java.util.stream.Stream;
 
 /**
  * Streams the candidates of the values that may satisfy a formula in negation normal form, by combining the streams
- * from a {@link SourceStreamer}.
+ * from a {@link CandidateStreamer}.
  *
  * <p>It is an optimizer, as everything it does is for efficiency. Streaming all the values in the range would also be
  * correct, as the caller filters the candidates by the formula afterwards. Unlike an optimizer of relational databases,
  * which builds an execution plan to execute afterwards, it builds the stream of the candidates directly.
  *
  * <p>It walks the formula as written, without expanding it to disjunctive normal form. It splits the formula into
- * conjunctions of atoms, and streams the candidates for each conjunction from the given {@link SourceStreamer}:
+ * conjunctions of atoms, and streams the candidates for each conjunction from the given {@link CandidateStreamer}:
  *
  * <ul>
  * <li>An "or" merges the streams of its operands in order, without duplicates.
@@ -45,30 +45,31 @@ import java.util.stream.Stream;
  * For example, {@code (year = 2024 AND month = 2) OR date = 2030-01-01} streams the candidates only in 2024 and on
  * 2030-01-01, but not in the years from 2025 to 2029.
  *
- * <p>Choosing a streamer for each conjunction is left to the given {@link SourceStreamer}, such as
- * {@link org.theatime.calql.query.date.DefaultDateSourceStreamer}, which chooses another streamer to delegate to.
+ * <p>The given {@link CandidateStreamer} chooses how to stream candidates for each conjunction.
+ * For example, {@link org.theatime.calql.query.date.DefaultDateCandidateStreamer} delegates to the first
+ * applicable implementation.
  *
  * <p>{@link org.theatime.calql.query.date.DateQueryEngine} streams the candidates by this optimizer, with the
- * {@link SourceStreamer} given to the engine.
+ * {@link CandidateStreamer} given to the engine.
  *
  * @param <T> the type of values to stream
  */
 public final class DefaultQueryOptimizer<T extends Comparable<? super T>> {
-    private DefaultQueryOptimizer(final SourceStreamer<T> sourceStreamer) {
-        this.sourceStreamer = sourceStreamer;
+    private DefaultQueryOptimizer(final CandidateStreamer<T> candidateStreamer) {
+        this.candidateStreamer = candidateStreamer;
     }
 
     /**
-     * Returns a new optimizer, which streams the candidates for each conjunction from {@code sourceStreamer}.
+     * Returns a new optimizer, which streams the candidates for each conjunction from {@code candidateStreamer}.
      *
      * @param <T>  the type of values to stream
-     * @param sourceStreamer  the streamer of the candidates for each conjunction, not null
+     * @param candidateStreamer  the {@link CandidateStreamer} for each conjunction, not null
      * @return a new optimizer
-     * @throws NullPointerException  if {@code sourceStreamer} is null
+     * @throws NullPointerException  if {@code candidateStreamer} is null
      */
-    public static <T extends Comparable<? super T>> DefaultQueryOptimizer<T> of(final SourceStreamer<T> sourceStreamer) {
-        Objects.requireNonNull(sourceStreamer, "sourceStreamer");
-        return new DefaultQueryOptimizer<T>(sourceStreamer);
+    public static <T extends Comparable<? super T>> DefaultQueryOptimizer<T> of(final CandidateStreamer<T> candidateStreamer) {
+        Objects.requireNonNull(candidateStreamer, "candidateStreamer");
+        return new DefaultQueryOptimizer<T>(candidateStreamer);
     }
 
     /**
@@ -78,11 +79,11 @@ public final class DefaultQueryOptimizer<T extends Comparable<? super T>> {
      * values in {@code range} that do not satisfy {@code formula}, so the caller has to filter the stream by
      * {@code formula} afterwards. The values in the stream are in {@code order}, without duplicates.
      *
-     * <p>This optimizer does not verify the streams from the given {@link SourceStreamer}. If a stream from the given
-     * streamer misses a value, the stream from this method misses the value too. If a stream from the given streamer
-     * is out of {@code order}, the stream from this method is out of {@code order} too.
+     * <p>This optimizer does not verify the streams from the given {@link CandidateStreamer}.
+     * If an input stream misses a value or is out of {@code order}, the result may also miss a value
+     * or be out of {@code order}.
      *
-     * <p>The given {@link SourceStreamer} is called for every conjunction, and {@link IllegalArgumentException} is
+     * <p>The given {@link CandidateStreamer} is called for every conjunction, and {@link IllegalArgumentException} is
      * thrown, when this method is called, not later when the values are read from the stream.
      *
      * @param formula  the formula to stream the candidates for, not null
@@ -91,10 +92,10 @@ public final class DefaultQueryOptimizer<T extends Comparable<? super T>> {
      * @return the candidates of the values in {@code range} that may satisfy {@code formula}, in {@code order}
      * @throws IllegalArgumentException  if {@code range}, narrowed down by the range of {@code formula},
      *   is unbounded at the end to start from in {@code order},
-     *   or if the given {@link SourceStreamer} is not applicable to a conjunction in {@code formula}
+     *   or if the given {@link CandidateStreamer} is not applicable to a conjunction in {@code formula}
      * @throws NullPointerException  if {@code formula}, {@code order}, or {@code range} is null
      */
-    public Stream<T> sourceStreamFrom(final NegationNormalFormula<T> formula, final Order order, final Range<T> range) {
+    public Stream<T> streamCandidates(final NegationNormalFormula<T> formula, final Order order, final Range<T> range) {
         Objects.requireNonNull(formula, "formula");
         Objects.requireNonNull(order, "order");
         Objects.requireNonNull(range, "range");
@@ -118,11 +119,11 @@ public final class DefaultQueryOptimizer<T extends Comparable<? super T>> {
             }
         }
 
-        return this.sourceStreamFromNarrowed(formula, order, narrowedRange);
+        return this.streamCandidatesInNarrowedRange(formula, order, narrowedRange);
     }
 
     // |range| must be already narrowed down by the range of |formula|.
-    private Stream<T> sourceStreamFromNarrowed(final NegationNormalFormula<T> formula, final Order order, final Range<T> range) {
+    private Stream<T> streamCandidatesInNarrowedRange(final NegationNormalFormula<T> formula, final Order order, final Range<T> range) {
         if (range.isEmpty()) {
             return Stream.<T>empty();
         }
@@ -133,7 +134,7 @@ public final class DefaultQueryOptimizer<T extends Comparable<? super T>> {
 
             final ArrayList<Stream<T>> streams = new ArrayList<>();
             for (final NegationNormalFormula<T> branch : branches) {
-                streams.add(this.sourceStreamFromNarrowed(branch, order, range.intersection(branch.range())));
+                streams.add(this.streamCandidatesInNarrowedRange(branch, order, range.intersection(branch.range())));
             }
             return OrderedStreams.merge(streams, order);
         }
@@ -145,13 +146,13 @@ public final class DefaultQueryOptimizer<T extends Comparable<? super T>> {
         collectAtoms(formula, atoms);
         final Conjunction<T> conjunction = Conjunction.of(atoms);
 
-        if (!this.sourceStreamer.isApplicableTo(conjunction, order)) {
-            throw new IllegalArgumentException("sourceStreamer is not applicable to the conjunction: " + conjunction);
+        if (!this.candidateStreamer.isApplicableTo(conjunction, order)) {
+            throw new IllegalArgumentException("candidateStreamer is not applicable to the conjunction: " + conjunction);
         }
-        // The caller of SourceStreamer is responsible for narrowing down the range by Conjunction#range().
+        // The caller of CandidateStreamer is responsible for narrowing down the range by Conjunction#range().
         // |range| is already narrowed down by the range of |formula|, which is within the range of |conjunction|,
         // as |conjunction| consists of some of the atoms that |formula| requires.
-        return this.sourceStreamer.sourceStreamFrom(conjunction, order, range);
+        return this.candidateStreamer.streamCandidates(conjunction, order, range);
     }
 
     // The branches of an "or" include the operands of the "or"s nested in it, so that "f1 OR f2 OR f3", which is
@@ -172,7 +173,7 @@ public final class DefaultQueryOptimizer<T extends Comparable<? super T>> {
 
     // The atoms of an "and" include the atoms of the "and"s nested in it, so that "year = 2024 AND month = 9 AND
     // day_of_month = 29", which is "(year = 2024 AND month = 9) AND day_of_month = 29" from Formula#and(),
-    // makes one conjunction of the three atoms, in which a streamer can find all of the year, the month, and the day.
+    // makes one conjunction in which a CandidateStreamer can find the year, the month, and the day.
     //
     // The other formulae, such as "or"s, are skipped. Skipping them makes the conjunction match more values,
     // which are filtered afterwards.
@@ -188,5 +189,5 @@ public final class DefaultQueryOptimizer<T extends Comparable<? super T>> {
         }
     }
 
-    private final SourceStreamer<T> sourceStreamer;
+    private final CandidateStreamer<T> candidateStreamer;
 }
